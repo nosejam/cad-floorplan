@@ -1,0 +1,3234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Floor Plan CAD</title>
+  <style id="dynamic-page-style">
+    @page { size: 17in 11in landscape; margin: 0.2in; }
+  </style>
+  <style>
+    :root {
+      --bg-chrome: #0f172a;
+      --bg-panel: #1e293b;
+      --bg-panel-alt: #162032;
+      --bg-input: #0f172a;
+      --border-chrome: #334155;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --danger: #ef4444;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      background: #cbd5e1;
+      color: var(--text-main);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* ================= TOP TOOLBAR ================= */
+    .topbar {
+      background: var(--bg-chrome);
+      border-bottom: 1px solid var(--border-chrome);
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      z-index: 30;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-badge {
+      background: var(--accent);
+      color: #fff;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 11px;
+      padding: 5px 7px;
+      border-radius: 6px;
+      letter-spacing: 0.04em;
+    }
+    .brand-title {
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: #fff;
+    }
+    .brand-sub {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .tool-group {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      background: var(--bg-panel);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--border-chrome);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--font-sans);
+      color: #e2e8f0;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #334155; color: #fff; }
+    .btn:disabled { opacity: 0.35; pointer-events: none; }
+    .btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: #60a5fa;
+    }
+    .btn-outline {
+      background: var(--bg-panel);
+      border-color: var(--border-chrome);
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-permit {
+      background: #0f766e;
+      color: #fff;
+      border-color: #14b8a6;
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.15);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+    .btn-danger:hover { background: var(--danger); color: #fff; }
+    .btn-sm { padding: 4px 6px; font-size: 10.5px; }
+    .btn-full { width: 100%; }
+
+    .kbd {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      opacity: 0.72;
+      background: rgba(0, 0, 0, 0.28);
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+
+    .sep {
+      width: 1px;
+      height: 18px;
+      background: var(--border-chrome);
+      margin: 0 2px;
+    }
+
+    /* ================= WORKSPACE ================= */
+    .workspace {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .sidebar {
+      width: 282px;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border-chrome);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      z-index: 20;
+      overflow: hidden;
+    }
+    .sidebar-right {
+      width: 286px;
+      border-right: none;
+      border-left: 1px solid var(--border-chrome);
+    }
+
+    .sidebar-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border-chrome);
+      background: var(--bg-chrome);
+      flex-shrink: 0;
+    }
+    .sidebar-tab {
+      flex: 1;
+      padding: 8px 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      text-align: center;
+    }
+    .sidebar-tab:hover { color: #fff; }
+    .sidebar-tab.active {
+      color: #60a5fa;
+      border-bottom-color: #3b82f6;
+      background: var(--bg-panel);
+    }
+
+    .sidebar-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+    }
+    .sidebar-scroll::-webkit-scrollbar { width: 6px; }
+    .sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
+    .sidebar-scroll::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+
+    .section {
+      margin-bottom: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-chrome);
+    }
+    .section:last-child { border-bottom: none; margin-bottom: 0; }
+
+    .section-hdr {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+
+    .field { margin-bottom: 8px; }
+    .field label {
+      display: block;
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+      font-weight: 500;
+    }
+    .input, .select, .textarea {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-chrome);
+      color: #fff;
+      border-radius: 5px;
+      padding: 5px 8px;
+      font-size: 11.5px;
+      font-family: var(--font-sans);
+      outline: none;
+    }
+    .input:focus, .select:focus, .textarea:focus { border-color: var(--accent); }
+    .mono { font-family: var(--font-mono); }
+
+    .pill {
+      padding: 5px 6px;
+      font-size: 10.5px;
+      font-weight: 600;
+      border-radius: 5px;
+      border: 1px solid var(--border-chrome);
+      background: var(--bg-input);
+      color: var(--text-muted);
+      cursor: pointer;
+      text-align: center;
+    }
+    .pill.active {
+      background: rgba(59, 130, 246, 0.22);
+      border-color: #3b82f6;
+      color: #93c5fd;
+    }
+
+    /* MEP Accordion & Symbol Grid */
+    .mep-cat {
+      margin-bottom: 8px;
+      border: 1px solid var(--border-chrome);
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--bg-panel-alt);
+    }
+    .mep-cat-hdr {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 9px;
+      background: rgba(15, 23, 42, 0.5);
+      border: none;
+      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mep-cat-hdr:hover { background: rgba(51, 65, 85, 0.5); }
+    .cat-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+      flex-shrink: 0;
+    }
+    .mep-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      padding: 7px;
+    }
+    .mep-grid.collapsed { display: none; }
+
+    .sym-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 7px 4px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-chrome);
+      border-radius: 6px;
+      color: #cbd5e1;
+      font-size: 10px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: center;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .sym-btn:hover { border-color: #60a5fa; color: #fff; background: #1e293b; }
+    .sym-btn.active {
+      border-color: #3b82f6;
+      background: rgba(59, 130, 246, 0.22);
+      color: #fff;
+      box-shadow: inset 0 0 0 1px #3b82f6;
+    }
+    .sym-btn svg { width: 30px; height: 22px; overflow: visible; }
+
+    /* Layer Checkbox Row */
+    .layer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 6px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      color: #e2e8f0;
+      cursor: pointer;
+    }
+    .layer-row:hover { background: rgba(255, 255, 255, 0.05); }
+    .layer-row input { accent-color: #3b82f6; margin-right: 8px; cursor: pointer; }
+    .layer-left { display: flex; align-items: center; }
+
+    /* ================= VIEWPORT ================= */
+    .viewport {
+      flex: 1;
+      background: #64748b;
+      background-image: radial-gradient(#475569 0.75px, transparent 0.75px);
+      background-size: 18px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #cad-svg {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      touch-action: none;
+    }
+    #cad-svg.cursor-select { cursor: default; }
+    #cad-svg.cursor-draw { cursor: crosshair; }
+    #cad-svg.cursor-pan { cursor: grab; }
+    #cad-svg.cursor-panning { cursor: grabbing; }
+
+    .cad-selectable { cursor: pointer; }
+    .cad-selectable:hover { opacity: 0.85; }
+
+    /* Floating Contextual Bar (Wall Type / Stair Preset) */
+    .context-bar {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid var(--border-chrome);
+      border-radius: 8px;
+      padding: 5px 8px;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      z-index: 25;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    }
+    .context-bar.visible { display: flex; }
+
+    /* Direct keyboard length HUD */
+    .kbd-hud {
+      position: absolute;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      border: 1px solid #3b82f6;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      z-index: 26;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    }
+    .kbd-hud.visible { display: flex; }
+
+    /* ================= STATUS BAR ================= */
+    .statusbar {
+      background: var(--bg-chrome);
+      border-top: 1px solid var(--border-chrome);
+      padding: 4px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      z-index: 25;
+    }
+    .status-left, .status-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 36px;
+      right: 18px;
+      background: #0f172a;
+      color: #fff;
+      border: 1px solid #3b82f6;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity 0.18s, transform 0.18s;
+      z-index: 60;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Responsive mobile drawers */
+    .mobile-only { display: none; }
+    @media (max-width: 1180px) {
+      .mobile-only { display: inline-flex; }
+      .sidebar {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+        box-shadow: 8px 0 24px rgba(0, 0, 0, 0.4);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .sidebar-right {
+        left: auto;
+        right: 0;
+        transform: translateX(100%);
+      }
+      .sidebar-right.open { transform: translateX(0); }
+    }
+
+    /* ================= PRINT / PDF STYLES ================= */
+    @media print {
+      html, body {
+        background: #ffffff !important;
+        overflow: visible !important;
+        width: 100% !important;
+        height: 100% !important;
+      }
+      .no-print { display: none !important; }
+      .app-shell, .workspace, .viewport {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        height: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+        background-image: none !important;
+        overflow: visible !important;
+      }
+      #cad-svg {
+        width: 100% !important;
+        height: 100% !important;
+        max-width: 100% !important;
+        max-height: 100% !important;
+        display: block !important;
+      }
+      #layer-handles, #layer-preview, #layer-snap {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- TOP TOOLBAR -->
+  <header class="topbar no-print">
+    <div class="brand">
+      <div class="brand-badge">CAD</div>
+      <div>
+        <div class="brand-title">Floor Plan CAD</div>
+        <div class="brand-sub">ANSI B (11"×17") Permit &amp; MEP Workstation</div>
+      </div>
+    </div>
+
+    <!-- Drafting Tools -->
+    <div class="tool-group">
+      <button class="btn active" data-tool="select" title="Select / Move / Edit (V)"><span>Select</span><span class="kbd">V</span></button>
+      <button class="btn" data-tool="wall" title="Draw Wall (W)"><span>Wall</span><span class="kbd">W</span></button>
+      <button class="btn" data-tool="door" title="Place Door (D)"><span>Door</span><span class="kbd">D</span></button>
+      <button class="btn" data-tool="window" title="Place Window (N)"><span>Window</span><span class="kbd">N</span></button>
+      <button class="btn" data-tool="stair" title="Place Stairs (S)"><span>Stairs</span><span class="kbd">S</span></button>
+      <button class="btn" data-tool="dim" title="Add Dimension Line (M)"><span>Dim</span><span class="kbd">M</span></button>
+      <button class="btn" data-tool="label" title="Add Text Label (T)"><span>Label</span><span class="kbd">T</span></button>
+      <button class="btn" data-tool="scope" title="Select / Edit Limit of Work Box"><span>Scope</span></button>
+      <button class="btn" data-tool="pan" title="Pan Canvas (H or Space+Drag)"><span>Pan</span><span class="kbd">H</span></button>
+    </div>
+
+    <!-- History, Units & Mode -->
+    <div class="tool-group">
+      <button class="btn btn-sm" id="btn-undo" title="Undo (Ctrl+Z)">↶</button>
+      <button class="btn btn-sm" id="btn-redo" title="Redo (Ctrl+Y)">↷</button>
+      <div class="sep"></div>
+      <button class="btn btn-sm" id="btn-zoom-out" title="Zoom Out">−</button>
+      <button class="btn btn-sm" id="btn-zoom-fit" title="Fit Sheet to View">Fit Sheet</button>
+      <button class="btn btn-sm" id="btn-zoom-in" title="Zoom In">+</button>
+      <div class="sep"></div>
+      <button class="btn btn-sm active" id="btn-unit-mode" title="Toggle Architectural Feet-Inches vs Decimal Feet">FT-IN</button>
+      <button class="btn btn-sm" id="btn-permit-mode" title="Toggle Drafting Mode (Color) vs Permit Mode (B&amp;W + N.I.C. Ghosting)">Drafting</button>
+    </div>
+
+    <!-- File & Export Controls -->
+    <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+      <button class="btn btn-outline" id="btn-load-json" title="Load JSON (100% Backward-Compatible)">Load JSON</button>
+      <input type="file" id="file-load-json" accept=".json" style="display:none" />
+      <button class="btn btn-outline" id="btn-save-json" title="Save Timestamped Project JSON">Save JSON</button>
+      <button class="btn btn-outline" id="btn-close-plan" title="Close the current plan and start a blank one">Close Plan</button>
+      <button class="btn btn-primary" id="btn-print" title="Print / Save Vector PDF (1-Page Scaled)">Print / PDF</button>
+      <button class="btn btn-outline" id="btn-export-dxf" title="Export AutoCAD R12 Layered .DXF (Inches)">.DXF</button>
+      <button class="btn btn-outline" id="btn-export-svg" title="Export Clean Vector SVG">SVG</button>
+      <button class="btn btn-outline" id="btn-export-png" title="Export 3000px High-Res PNG">PNG</button>
+      <button class="btn btn-outline mobile-only" id="btn-mob-left">MEP</button>
+      <button class="btn btn-outline mobile-only" id="btn-mob-right">Props</button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="workspace">
+
+    <!-- LEFT SIDEBAR: MEP PALETTE & LAYERS -->
+    <aside class="sidebar no-print" id="sidebar-left">
+      <div class="sidebar-tabs">
+        <button class="sidebar-tab active" data-ltab="mep">MEP &amp; Stairs</button>
+        <button class="sidebar-tab" data-ltab="layers">Layers &amp; Snap</button>
+      </div>
+
+      <div class="sidebar-scroll" id="ltab-mep">
+        <div style="font-size:10.5px; color:var(--text-muted); margin-bottom:8px; line-height:1.35;">
+          Click any symbol to place. Wall-mounted items snap within 1.2 ft. Press <span class="kbd">R</span> to rotate 90° (<span class="kbd">Shift+R</span> for 45°).
+        </div>
+        <div class="mep-cat">
+          <button class="mep-cat-hdr" id="hdr-stairs-cat"><span><span class="cat-dot" style="background:#f59e0b"></span>Stairway Assemblies</span><span>▾</span></button>
+          <div class="mep-grid" id="stair-presets-grid">
+            <button class="sym-btn" data-stair-preset="straight"><span>Straight Run</span></button>
+            <button class="sym-btn" data-stair-preset="uturn"><span>U-Turn / Switchback</span></button>
+            <button class="sym-btn" data-stair-preset="lshape"><span>L-Shaped w/ Landing</span></button>
+          </div>
+        </div>
+        <div id="mep-palette-container"></div>
+      </div>
+
+      <div class="sidebar-scroll" id="ltab-layers" style="display:none;">
+        <div class="section">
+          <div class="section-hdr">Precision &amp; Snapping</div>
+          <div class="grid-2" style="margin-bottom:8px;">
+            <button class="pill active" id="tog-grid-snap">Grid Snap</button>
+            <button class="pill active" id="tog-end-snap">Endpoint</button>
+            <button class="pill active" id="tog-ortho">Ortho 90°</button>
+            <button class="pill active" id="tog-wall-snap">Wall Snap</button>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="sel-grid-inc">Grid Increment</label>
+            <select id="sel-grid-inc" class="select mono">
+              <option value="0.25" selected>0.25 ft</option>
+              <option value="0.5">0.50 ft</option>
+              <option value="1">1.00 ft</option>
+              <option value="0.05">0.05 ft</option>
+              <option value="0">Off</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-hdr">Layer Visibility</div>
+          <div id="layer-list"></div>
+        </div>
+
+        <div class="section">
+          <button class="btn btn-danger btn-full" id="btn-new-plan">New Blank Plan</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER INTERACTIVE SVG CANVAS -->
+    <main class="viewport" id="viewport">
+      <!-- Floating Wall-Type Selector -->
+      <div class="context-bar no-print" id="wall-type-bar">
+        <span style="font-size:10.5px; color:#94a3b8; font-weight:600; margin-right:2px;">Wall Type:</span>
+        <button class="pill active" data-wtype="full">Full Wall</button>
+        <button class="pill" data-wtype="half">Half Wall</button>
+        <button class="pill" data-wtype="half_glass">Half Wall w/ Glass</button>
+      </div>
+
+      <!-- Floating Stair Preset Selector -->
+      <div class="context-bar no-print" id="stair-type-bar">
+        <span style="font-size:10.5px; color:#94a3b8; font-weight:600; margin-right:2px;">Stair Type:</span>
+        <button class="pill active" data-stype="straight">Straight</button>
+        <button class="pill" data-stype="uturn">U-Turn</button>
+        <button class="pill" data-stype="lshape">L-Shaped</button>
+        <span style="font-size:10px; color:#94a3b8; margin-left:4px;">Press R to rotate</span>
+      </div>
+
+      <!-- Direct Keyboard Length HUD -->
+      <div class="kbd-hud no-print" id="kbd-hud">
+        <span style="color:#94a3b8;">Exact Length:</span>
+        <span id="kbd-hud-val" style="color:#60a5fa; font-weight:700;"></span>
+        <span style="color:#94a3b8;">ft (Enter)</span>
+      </div>
+
+      <svg id="cad-svg" xmlns="http://www.w3.org/2000/svg" viewBox="-40 -40 1780 1180" class="cursor-select">
+        <defs>
+          <!-- Architectural 45° diagonal hatch for Full Walls -->
+          <pattern id="pat-wall-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="7" height="7" fill="#e2e8f0" />
+            <line x1="0" y1="0" x2="0" y2="7" stroke="#475569" stroke-width="1.3" />
+          </pattern>
+          <!-- Pure B&W hatch for Permit Mode -->
+          <pattern id="pat-wall-hatch-bw" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="7" height="7" fill="#ffffff" />
+            <line x1="0" y1="0" x2="0" y2="7" stroke="#111827" stroke-width="1.15" />
+          </pattern>
+          <!-- Subtle light fill for Half Walls -->
+          <pattern id="pat-half-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="8" height="8" fill="#f8fafc" />
+            <line x1="0" y1="0" x2="0" y2="8" stroke="#cbd5e1" stroke-width="1.1" />
+          </pattern>
+          <!-- Strict ClipPath for Drawing Safe Zone (Zero Overlap Guarantee) -->
+          <clipPath id="safe-viewport-clip">
+            <rect id="safe-clip-rect" x="24" y="24" width="1248" height="1052" />
+          </clipPath>
+        </defs>
+
+        <!-- Sheet Paper Background -->
+        <g id="layer-sheet-bg"></g>
+
+        <!-- Clipped Drawing Safe Zone -->
+        <g id="drawing-safe-zone" clip-path="url(#safe-viewport-clip)">
+          <g id="drawing-world">
+            <g id="layer-grid"></g>
+            <g id="layer-stairs"></g>
+            <g id="layer-walls"></g>
+            <g id="layer-openings"></g>
+            <g id="layer-mep-plumbing"></g>
+            <g id="layer-mep-hvac"></g>
+            <g id="layer-mep-electrical"></g>
+            <g id="layer-mep-safety"></g>
+            <g id="layer-scope"></g>
+            <g id="layer-dims"></g>
+            <g id="layer-labels"></g>
+            <g id="layer-preview"></g>
+            <g id="layer-handles"></g>
+            <g id="layer-snap"></g>
+          </g>
+        </g>
+
+        <!-- Architectural Sheet Frame, Right/Bottom Title Strip, Legend, Notes & Scale Bar -->
+        <g id="layer-sheet-frame"></g>
+      </svg>
+    </main>
+
+    <!-- RIGHT SIDEBAR: PROPERTIES & SHEET / TITLE BLOCK INSPECTOR -->
+    <aside class="sidebar sidebar-right no-print" id="sidebar-right">
+      <div class="sidebar-tabs">
+        <button class="sidebar-tab active" data-rtab="props">Selection</button>
+        <button class="sidebar-tab" data-rtab="sheet">Sheet / Title Block</button>
+      </div>
+      <div class="sidebar-scroll" id="rtab-props"></div>
+      <div class="sidebar-scroll" id="rtab-sheet" style="display:none;"></div>
+    </aside>
+
+  </div>
+
+  <!-- BOTTOM STATUS BAR -->
+  <footer class="statusbar no-print">
+    <div class="status-left">
+      <span id="status-tool" style="color:#fff; font-weight:600;">Tool: Select / Edit</span>
+      <span id="status-hint">Click any item to edit • Drag handles to resize • Space+Drag to pan • Del delete</span>
+    </div>
+    <div class="status-right mono">
+      <span id="status-coords">X: 0.00 ft, Y: 0.00 ft</span>
+      <span id="status-saved" style="color:#34d399; font-family:var(--font-sans);">Auto-saved</span>
+    </div>
+  </footer>
+
+</div>
+
+<div class="toast no-print" id="toast"></div>
+
+<script>
+/**
+ * ============================================================================
+ * PERMIT-READY ARCHITECTURAL & MEP CAD WORKSTATION (v4)
+ * - Strict Zero-Overlap ANSI B (11"x17") & Letter (8.5"x11") Sheet Frame
+ * - Right Architectural Strip (default) & Bottom Title Strip toggle
+ * - Permit Mode (B&W + N.I.C. Ghosting outside Limit of Work box)
+ * - 100% Backward-Compatible JSON Importer
+ * - AutoCAD R12 Layered .DXF Export (Inches), Vector SVG, 3000px PNG, PDF
+ * ============================================================================
+ */
+const SVG_NS = "http://www.w3.org/2000/svg";
+const STORAGE_KEY = "floorplan_cad_workspace_v1";
+const PX_PER_FT = 20;
+
+let _uid = 1;
+const uid = (p = "id") => `${p}_${Date.now().toString(36)}_${_uid++}`;
+const round2 = (n) => Math.round(n * 100) / 100;
+const dist = (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1);
+const wx = (xFt) => xFt * PX_PER_FT;
+const wy = (yFt) => yFt * PX_PER_FT;
+
+// Format decimal feet as Architectural Feet-Inches or Decimal FT
+function formatDimValue(feet, unitMode) {
+  if (unitMode === "dec") return `${feet.toFixed(2)} FT`;
+  const totalIn = Math.round(feet * 12 * 2) / 2; // nearest 1/2 inch
+  let ft = Math.floor(totalIn / 12);
+  let remIn = totalIn - ft * 12;
+  if (remIn >= 12) { ft += 1; remIn -= 12; }
+  const wholeIn = Math.floor(remIn);
+  const half = (remIn - wholeIn) >= 0.4 ? "½" : "";
+  return `${ft}'-${wholeIn}${half}"`;
+}
+
+// ============================================================================
+// 1. BLANK PROJECT
+// ============================================================================
+const DEFAULT_META = {
+  title: "", subtitle: "", facility: "", contractor: "", sheetNo: "", date: "",
+  scaleNote: "AS NOTED (FT-IN)", scaleManual: false, notes: ""
+};
+
+const DEFAULT_SCOPE = {
+  x: 0, y: 0, w: 20, h: 20, label: "LIMIT OF WORK", visible: false
+};
+
+function createInitialState() {
+  return {
+    meta: { ...DEFAULT_META },
+    scopeBox: { ...DEFAULT_SCOPE },
+    walls: [], doors: [], windows: [], stairs: [], dims: [], labels: [], mep: []
+  };
+}
+
+// ============================================================================
+// 2. JSON NORMALIZATION
+// ============================================================================
+function normalizeState(raw) {
+  if (!raw || typeof raw !== "object") return createInitialState();
+
+  const rawMeta = raw.meta || {};
+  const meta = {
+    title:       rawMeta.title       || DEFAULT_META.title,
+    subtitle:    rawMeta.subtitle    || DEFAULT_META.subtitle,
+    facility:    rawMeta.facility    || DEFAULT_META.facility,
+    contractor:  rawMeta.contractor  || DEFAULT_META.contractor,
+    sheetNo:     rawMeta.sheetNo     || rawMeta.drawingNo || DEFAULT_META.sheetNo,
+    date:        rawMeta.date        || DEFAULT_META.date,
+    scaleNote:   rawMeta.scaleNote   ?? rawMeta.scale ?? DEFAULT_META.scaleNote,
+    scaleManual: Boolean(rawMeta.scaleManual),
+    notes:       rawMeta.notes !== undefined ? rawMeta.notes : DEFAULT_META.notes
+  };
+
+  const rawScope = raw.scopeBox || raw.permitScope;
+  const scopeBox = rawScope ? {
+    x: Number(rawScope.x) || DEFAULT_SCOPE.x,
+    y: Number(rawScope.y) || DEFAULT_SCOPE.y,
+    w: Number(rawScope.w) || DEFAULT_SCOPE.w,
+    h: Number(rawScope.h) || DEFAULT_SCOPE.h,
+    label: rawScope.label ?? DEFAULT_SCOPE.label,
+    visible: rawScope.visible !== false
+  } : { ...DEFAULT_SCOPE };
+
+  const walls = Array.isArray(raw.walls) ? raw.walls.map(w => {
+    let t = typeof w.thickness === "number" ? w.thickness : 4.5;
+    if (t > 0 && t < 1.5) t = round2(t * 12);
+    let wt = w.wallType || "full";
+    if (wt === "half-glass") wt = "half_glass";
+    return {
+      id: w.id || uid("w"),
+      x1: Number(w.x1) || 0, y1: Number(w.y1) || 0,
+      x2: Number(w.x2) || 0, y2: Number(w.y2) || 0,
+      thickness: t,
+      style: w.style || "hatch",
+      wallType: wt,
+      callout: w.callout
+    };
+  }) : [];
+
+  const doors = Array.isArray(raw.doors) ? raw.doors.map(d => ({
+    id: d.id || uid("d"),
+    x: Number(d.x) || 0, y: Number(d.y) || 0,
+    width: Number(d.width) || 3,
+    angle: Number(d.angle) || 0,
+    swing: d.swing === -1 ? -1 : 1,
+    hinge: d.hinge === -1 ? -1 : 1,
+    type: d.type || "single"
+  })) : [];
+
+  const windows = Array.isArray(raw.windows) ? raw.windows.map(win => ({
+    id: win.id || uid("win"),
+    x: Number(win.x) || 0, y: Number(win.y) || 0,
+    width: Number(win.width) || 4,
+    angle: Number(win.angle) || 0
+  })) : [];
+
+  const stairs = Array.isArray(raw.stairs) ? raw.stairs.map(st => ({
+    id: st.id || uid("st"),
+    x: Number(st.x) || 0, y: Number(st.y) || 0,
+    w: Number(st.w) || 8, h: Number(st.h) || 4,
+    angle: Number(st.angle) || 0,
+    preset: st.preset || "straight",
+    treads: Number(st.treads) || 10,
+    dirLabel: st.dirLabel || "DN"
+  })) : [];
+
+  const dims = Array.isArray(raw.dims) ? raw.dims.map(dm => ({
+    id: dm.id || uid("dim"),
+    x1: Number(dm.x1) || 0, y1: Number(dm.y1) || 0,
+    x2: Number(dm.x2) || 0, y2: Number(dm.y2) || 0,
+    offset: typeof dm.offset === "number" ? dm.offset : -2.2,
+    auto: dm.auto !== false,
+    customText: dm.customText || ""
+  })) : [];
+
+  const labels = Array.isArray(raw.labels) ? raw.labels.map(l => ({
+    id: l.id || uid("lbl"),
+    x: Number(l.x) || 0, y: Number(l.y) || 0,
+    text: l.text || "",
+    fontSize: Number(l.fontSize) || 12,
+    bold: l.bold !== false,
+    angle: Number(l.angle) || 0
+  })) : [];
+
+  const legacySymMap = {
+    "outlet-duplex": "outlet_duplex", "outlet-gfci": "outlet_gfi",
+    "switch": "switch_1", "switch-3way": "switch_1",
+    "data": "data_eth", "panel": "elec_panel", "light": "recessed_light",
+    "exit-sign": "exit_sign", "fire-ext": "fire_ext",
+    "pull-station": "pull_station", "strobe": "horn_strobe",
+    "sink-bath": "bath_sink", "sink-break": "break_sink",
+    "hvac-supply": "hvac_supply", "hvac-return": "hvac_return"
+  };
+
+  const rawMep = Array.isArray(raw.mep) ? raw.mep
+    : (Array.isArray(raw.symbols) ? raw.symbols
+    : (Array.isArray(raw.fixtures) ? raw.fixtures : []));
+
+  const mep = rawMep.map(s => {
+    const mappedType = legacySymMap[s.type] || s.type;
+    if (!MEP_CATALOG[mappedType]) return null;
+    return {
+      id: s.id || uid("mep"),
+      type: mappedType,
+      x: Number(s.x) || 0, y: Number(s.y) || 0,
+      angle: Number(s.angle) || 0,
+      scale: Number(s.scale) || 1,
+      tag: s.tag || ""
+    };
+  }).filter(Boolean);
+
+  return { meta, scopeBox, walls, doors, windows, stairs, dims, labels, mep };
+}
+
+// ============================================================================
+// 3. 19-SYMBOL MEP, LIFE SAFETY, PLUMBING & HVAC CAD CATALOG
+// ============================================================================
+const MEP_CATEGORIES = [
+  { id: "electrical", name: "Electrical & Data", color: "#2563eb" },
+  { id: "safety",     name: "Life Safety",       color: "#dc2626" },
+  { id: "plumbing",   name: "Plumbing",          color: "#0891b2" },
+  { id: "hvac",       name: "HVAC",              color: "#7c3aed" }
+];
+
+const MEP_CATALOG = {
+  // Electrical & Data (6)
+  switch_1:       { name: "Light Switch",     cat: "electrical", wallSnap: true,  defaultTag: "" },
+  outlet_duplex:  { name: "Duplex Outlet",    cat: "electrical", wallSnap: true,  defaultTag: "" },
+  outlet_gfi:     { name: "GFI Outlet",       cat: "electrical", wallSnap: true,  defaultTag: "GFI" },
+  data_eth:       { name: "Ethernet / Data",  cat: "electrical", wallSnap: true,  defaultTag: "" },
+  elec_panel:     { name: "Electrical Panel", cat: "electrical", wallSnap: true,  defaultTag: "LP" },
+  recessed_light: { name: "Recessed Light",   cat: "electrical", wallSnap: false, defaultTag: "" },
+
+  // Life Safety (4)
+  exit_sign:      { name: "Exit Sign",        cat: "safety",     wallSnap: true,  defaultTag: "" },
+  horn_strobe:    { name: "Horn / Strobe",    cat: "safety",     wallSnap: true,  defaultTag: "" },
+  fire_ext:       { name: "Fire Extinguisher",cat: "safety",     wallSnap: true,  defaultTag: "" },
+  pull_station:   { name: "Fire Pull Station",cat: "safety",     wallSnap: true,  defaultTag: "" },
+
+  // Plumbing (4)
+  toilet:         { name: "Toilet (WC)",      cat: "plumbing",   wallSnap: true,  defaultTag: "" },
+  urinal:         { name: "Urinal",           cat: "plumbing",   wallSnap: true,  defaultTag: "" },
+  bath_sink:      { name: "Bathroom Sink",    cat: "plumbing",   wallSnap: true,  defaultTag: "" },
+  break_sink:     { name: "Breakroom Sink",   cat: "plumbing",   wallSnap: true,  defaultTag: "" },
+
+  // HVAC (5)
+  hvac_supply:    { name: "Supply Diffuser",  cat: "hvac",       wallSnap: false, defaultTag: "" },
+  hvac_return:    { name: "Return Grille",    cat: "hvac",       wallSnap: false, defaultTag: "" },
+  thermostat:     { name: "Thermostat",       cat: "hvac",       wallSnap: true,  defaultTag: "" },
+  exhaust_fan:    { name: "Exhaust Fan",      cat: "hvac",       wallSnap: false, defaultTag: "" },
+  floor_drain:    { name: "Floor Drain",      cat: "hvac",       wallSnap: false, defaultTag: "" }
+};
+
+function getCatColor(catId, bwMode) {
+  if (bwMode) return "#111827";
+  const c = MEP_CATEGORIES.find(x => x.id === catId);
+  return c ? c.color : "#111827";
+}
+
+function buildSymbolMarkup(type, color, bwMode) {
+  const bg = "#ffffff";
+  const sw = 1.5;
+  switch (type) {
+    case "outlet_duplex":
+    case "outlet_gfi":
+      return `
+        <line x1="0" y1="0" x2="0" y2="5" stroke="${color}" stroke-width="${sw}"/>
+        <circle cx="0" cy="10" r="5" fill="${bg}" stroke="${color}" stroke-width="${sw}"/>
+        <line x1="-2" y1="5.5" x2="-2" y2="14.5" stroke="${color}" stroke-width="1.2"/>
+        <line x1="2" y1="5.5" x2="2" y2="14.5" stroke="${color}" stroke-width="1.2"/>
+      `;
+    case "switch_1":
+      return `
+        <line x1="0" y1="0" x2="0" y2="4" stroke="${color}" stroke-width="${sw}"/>
+        <text x="0" y="14" text-anchor="middle" font-family="var(--font-mono)" font-size="13" font-weight="700" fill="${color}">S</text>
+      `;
+    case "data_eth":
+      return `<polygon points="0,1 6.5,13 -6.5,13" fill="${bwMode ? '#111827' : color}" stroke="${color}" stroke-width="1.2"/>`;
+    case "elec_panel":
+      return `
+        <rect x="-13" y="1" width="26" height="8" fill="${bg}" stroke="${color}" stroke-width="${sw}"/>
+        <polygon points="-13,1 13,1 -13,9" fill="${color}"/>
+      `;
+    case "recessed_light":
+      return `
+        <circle cx="0" cy="0" r="8" fill="${bg}" stroke="${color}" stroke-width="${sw}"/>
+        <line x1="-8" y1="0" x2="8" y2="0" stroke="${color}" stroke-width="1"/>
+        <line x1="0" y1="-8" x2="0" y2="8" stroke="${color}" stroke-width="1"/>
+      `;
+    case "exit_sign":
+      return `
+        <line x1="0" y1="0" x2="0" y2="3" stroke="${color}" stroke-width="1.4"/>
+        <rect x="-15" y="3" width="30" height="11" rx="1.5" fill="${bg}" stroke="${color}" stroke-width="${sw}"/>
+        <text x="0" y="11" text-anchor="middle" font-family="var(--font-mono)" font-size="8" font-weight="700" fill="${color}">EXIT</text>
+      `;
+    case "fire_ext":
+      return `
+        <circle cx="0" cy="9" r="7" fill="${bwMode ? bg : '#fee2e2'}" stroke="${color}" stroke-width="${sw}"/>
+        <text x="0" y="12" text-anchor="middle" font-family="var(--font-mono)" font-size="7.5" font-weight="700" fill="${color}">FE</text>
+      `;
+    case "pull_station":
+      return `
+        <rect x="-6" y="2" width="12" height="12" fill="${bg}" stroke="${color}" stroke-width="${sw}"/>
+        <text x="0" y="11" text-anchor="middle" font-family="var(--font-mono)" font-size="9" font-weight="700" fill="${color}">F</text>
+      `;
+    case "horn_strobe":
+      return `
+        <polygon points="0,1 8,9 0,17 -8,9" fill="${bg}" stroke="${color}" stroke-width="${sw}"/>
+        <text x="0" y="11.5" text-anchor="middle" font-family="var(--font-mono)" font-size="6.5" font-weight="700" fill="${color}">FA</text>
+      `;
+    case "toilet":
+      return `
+        <rect x="-13" y="2" width="26" height="10" rx="2" fill="${bg}" stroke="${color}" stroke-width="${sw}"/>
+        <ellipse cx="0" cy="27" rx="11" ry="15" fill="${bg}" stroke="${color}" stroke-width="${sw}"/>
+        <ellipse cx="0" cy="28" rx="7" ry="10" fill="none" stroke="${color}" stroke-width="1"/>
+      `;
+    case "urinal":
+      return `
+        <path d="M -12 2 L 12 2 L 12 12 Q 12 22 0 22 Q -12 22 -12 12 Z" fill="${bg}" stroke="${color}" stroke-width="${sw}"/>
+        <path d="M -7.5 5 L 7.5 5 L 7.5 12 Q 7.5 17 0 17 Q -7.5 17 -7.5 12 Z" fill="none" stroke="${color}" stroke-width="1"/>
+      `;
+    case "bath_sink":
+      return `
+        <rect x="-14" y="2" width="28" height="20" rx="2" fill="${bg}" stroke="${color}" stroke-width="${sw}"/>
+        <ellipse cx="0" cy="13" rx="9.5" ry="6.5" fill="none" stroke="${color}" stroke-width="1.2"/>
+        <circle cx="0" cy="5.5" r="1.8" fill="${color}"/>
+      `;
+    case "break_sink":
+      return `
+        <rect x="-22" y="2" width="44" height="22" rx="2" fill="${bg}" stroke="${color}" stroke-width="${sw}"/>
+        <rect x="-18" y="6" width="16" height="14" rx="1.5" fill="none" stroke="${color}" stroke-width="1.1"/>
+        <rect x="2" y="6" width="16" height="14" rx="1.5" fill="none" stroke="${color}" stroke-width="1.1"/>
+        <circle cx="0" cy="4.5" r="2" fill="${color}"/>
+      `;
+    case "hvac_supply":
+      return `
+        <rect x="-18" y="-18" width="36" height="36" fill="${bg}" stroke="${color}" stroke-width="${sw}"/>
+        <line x1="-18" y1="-18" x2="18" y2="18" stroke="${color}" stroke-width="1.1"/>
+        <line x1="18" y1="-18" x2="-18" y2="18" stroke="${color}" stroke-width="1.1"/>
+        <rect x="-6" y="-6" width="12" height="12" fill="${bg}" stroke="${color}" stroke-width="1"/>
+      `;
+    case "hvac_return":
+      return `
+        <rect x="-18" y="-18" width="36" height="36" fill="${bg}" stroke="${color}" stroke-width="${sw}"/>
+        <line x1="-18" y1="18" x2="18" y2="-18" stroke="${color}" stroke-width="1.4"/>
+        <text x="-10" y="-7" font-family="var(--font-mono)" font-size="7.5" font-weight="700" fill="${color}">RA</text>
+      `;
+    case "thermostat":
+      return `
+        <line x1="0" y1="0" x2="0" y2="4" stroke="${color}" stroke-width="${sw}"/>
+        <circle cx="0" cy="10.5" r="6.5" fill="${bg}" stroke="${color}" stroke-width="${sw}"/>
+        <text x="0" y="13.5" text-anchor="middle" font-family="var(--font-mono)" font-size="9" font-weight="700" fill="${color}">T</text>
+      `;
+    case "exhaust_fan":
+      return `
+        <circle cx="0" cy="0" r="12" fill="${bg}" stroke="${color}" stroke-width="${sw}"/>
+        <line x1="-8" y1="-8" x2="8" y2="8" stroke="${color}" stroke-width="1"/>
+        <line x1="8" y1="-8" x2="-8" y2="8" stroke="${color}" stroke-width="1"/>
+        <circle cx="0" cy="0" r="6" fill="${bg}" stroke="${color}" stroke-width="1"/>
+        <text x="0" y="3" text-anchor="middle" font-family="var(--font-mono)" font-size="7.5" font-weight="700" fill="${color}">EF</text>
+      `;
+    case "floor_drain":
+      return `
+        <circle cx="0" cy="0" r="8" fill="${bg}" stroke="${color}" stroke-width="${sw}"/>
+        <line x1="-8" y1="0" x2="8" y2="0" stroke="${color}" stroke-width="1"/>
+        <line x1="0" y1="-8" x2="0" y2="8" stroke="${color}" stroke-width="1"/>
+        <text x="12" y="3" font-family="var(--font-mono)" font-size="8" font-weight="700" fill="${color}">FD</text>
+      `;
+    default:
+      return `<circle cx="0" cy="0" r="6" fill="${color}"/>`;
+  }
+}
+
+// ============================================================================
+// 4. APPLICATION STATE & SHEET CONFIGURATION
+// ============================================================================
+let data = loadSavedData();
+let history = [JSON.stringify(data)];
+let historyIdx = 0;
+
+const ui = {
+  tool: "select",
+  activeWallType: "full",
+  activeStairPreset: "straight",
+  activeSymbolType: null,
+  placeAngle: 0,
+  unitMode: "ftin",           // 'ftin' | 'dec'
+  permitMode: false,          // false = Drafting (Color), true = Permit (B&W + N.I.C. Ghosting)
+  sheetSize: "tabloid",       // 'tabloid' (1700x1100) | 'letter' (1100x850)
+  stripLayout: "right",       // 'right' | 'bottom'
+  showLegend: true,
+  hideGridOnExport: true,
+  exporting: false,
+  selected: null,             // { type, id }
+  snapGrid: true,
+  snapEndpoint: true,
+  ortho: true,
+  snapWall: true,
+  gridInc: 0.25,
+  layers: {
+    walls: true, openings: true, stairs: true, scope: true, dims: true, labels: true,
+    electrical: true, safety: true, plumbing: true, hvac: true, grid: true
+  },
+  vb: { x: -40, y: -40, w: 1780, h: 1180 },
+  worldTransform: { tx: 100, ty: 100, scale: 1 },
+  isSpaceDown: false,
+  drag: null,
+  drawWallStart: null,
+  drawDimState: null,
+  kbdBuffer: "",
+  mouseWorld: { x: 0, y: 0 },
+  snapIndicator: null
+};
+
+const svg = document.getElementById("cad-svg");
+const drawingWorldEl = document.getElementById("drawing-world");
+
+function loadSavedData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return normalizeState(JSON.parse(raw));
+  } catch (e) {}
+  return createInitialState();
+}
+
+function saveToStorage() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    document.getElementById("status-saved").textContent = "Auto-saved";
+  } catch (e) {}
+}
+
+function pushHistory() {
+  const snap = JSON.stringify(data);
+  if (history[historyIdx] === snap) return;
+  history = history.slice(0, historyIdx + 1);
+  history.push(snap);
+  if (history.length > 60) history.shift();
+  else historyIdx++;
+  saveToStorage();
+  updateUndoButtons();
+}
+
+function undo() {
+  if (historyIdx <= 0) return;
+  historyIdx--;
+  data = JSON.parse(history[historyIdx]);
+  ui.selected = null;
+  saveToStorage();
+  updateUndoButtons();
+  render();
+  renderInspector();
+  showToast("Undo");
+}
+
+function redo() {
+  if (historyIdx >= history.length - 1) return;
+  historyIdx++;
+  data = JSON.parse(history[historyIdx]);
+  ui.selected = null;
+  saveToStorage();
+  updateUndoButtons();
+  render();
+  renderInspector();
+  showToast("Redo");
+}
+
+function updateUndoButtons() {
+  document.getElementById("btn-undo").disabled = historyIdx <= 0;
+  document.getElementById("btn-redo").disabled = historyIdx >= history.length - 1;
+}
+
+// ============================================================================
+// 5. ZERO-OVERLAP SHEET GEOMETRY & SAFE-ZONE AUTO-FIT ENGINE
+// ============================================================================
+function getSheetLayout() {
+  const sw = ui.sheetSize === "letter" ? 1100 : 1700;
+  const sh = ui.sheetSize === "letter" ? 850 : 1100;
+  const m = 22; // outer border margin
+
+  if (ui.stripLayout === "right") {
+    const stripW = Math.round((sw - m * 2) * 0.245); // ~24.5% architectural right strip
+    const safe = { x: m + 8, y: m + 8, w: sw - m * 2 - stripW - 14, h: sh - m * 2 - 16 };
+    const strip = { x: sw - m - stripW, y: m + 6, w: stripW - 6, h: sh - m * 2 - 12 };
+    return { sw, sh, m, safe, strip };
+  } else {
+    const stripH = Math.round((sh - m * 2) * 0.22); // bottom full-width strip
+    const safe = { x: m + 8, y: m + 8, w: sw - m * 2 - 16, h: sh - m * 2 - stripH - 14 };
+    const strip = { x: m + 6, y: sh - m - stripH, w: sw - m * 2 - 12, h: stripH - 6 };
+    return { sw, sh, m, safe, strip };
+  }
+}
+
+function computeWorldBoundsPx() {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const add = (x, y) => {
+    minX = Math.min(minX, x); minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+  };
+
+  for (const w of data.walls) { add(w.x1, w.y1); add(w.x2, w.y2); }
+  for (const d of data.doors) { add(d.x - d.width, d.y - d.width); add(d.x + d.width, d.y + d.width); }
+  for (const st of data.stairs) { add(st.x, st.y); add(st.x + st.w, st.y + st.h); }
+  for (const dm of data.dims) {
+    add(dm.x1, dm.y1); add(dm.x2, dm.y2);
+    const dx = dm.x2 - dm.x1, dy = dm.y2 - dm.y1, l = Math.hypot(dx, dy) || 1;
+    const nx = -dy / l, ny = dx / l;
+    add(dm.x1 + nx * dm.offset, dm.y1 + ny * dm.offset);
+    add(dm.x2 + nx * dm.offset, dm.y2 + ny * dm.offset);
+  }
+  for (const l of data.labels) { add(l.x - 2, l.y - 1); add(l.x + 2, l.y + 1); }
+  if (data.scopeBox && data.scopeBox.visible && ui.layers.scope) {
+    add(data.scopeBox.x, data.scopeBox.y - 1.2);
+    add(data.scopeBox.x + data.scopeBox.w, data.scopeBox.y + data.scopeBox.h);
+  }
+
+  if (!isFinite(minX)) { minX = 0; minY = 0; maxX = 40; maxY = 40; }
+  const padFt = 2.6;
+  return {
+    x: (minX - padFt) * PX_PER_FT,
+    y: (minY - padFt) * PX_PER_FT,
+    w: Math.max(10 * PX_PER_FT, (maxX - minX + padFt * 2) * PX_PER_FT),
+    h: Math.max(10 * PX_PER_FT, (maxY - minY + padFt * 2) * PX_PER_FT)
+  };
+}
+
+function updateWorldFitTransform() {
+  const { safe } = getSheetLayout();
+  const wb = computeWorldBoundsPx();
+  const pad = 16;
+  const availW = Math.max(100, safe.w - pad * 2);
+  const availH = Math.max(100, safe.h - pad * 2);
+  const scale = Math.min(availW / wb.w, availH / wb.h, 1.35);
+  const tx = safe.x + (safe.w - wb.w * scale) / 2 - wb.x * scale;
+  const ty = safe.y + (safe.h - wb.h * scale) / 2 - wb.y * scale;
+  ui.worldTransform = { tx, ty, scale };
+  drawingWorldEl.setAttribute("transform", `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${scale.toFixed(4)})`);
+}
+
+function fitSheetToView() {
+  const { sw, sh } = getSheetLayout();
+  const rect = svg.getBoundingClientRect();
+  const aspect = (rect.width > 10 && rect.height > 10) ? rect.width / rect.height : sw / sh;
+  const pad = 28;
+  let vw = sw + pad * 2;
+  let vh = sh + pad * 2;
+  if (vw / vh > aspect) vh = vw / aspect;
+  else vw = vh * aspect;
+  ui.vb = { x: sw / 2 - vw / 2, y: sh / 2 - vh / 2, w: vw, h: vh };
+  updateViewBox();
+}
+
+function updateViewBox() {
+  svg.setAttribute("viewBox", `${ui.vb.x} ${ui.vb.y} ${ui.vb.w} ${ui.vb.h}`);
+}
+
+function updateDynamicPageCSS() {
+  const styleEl = document.getElementById("dynamic-page-style");
+  styleEl.textContent = ui.sheetSize === "letter"
+    ? "@page { size: 11in 8.5in landscape; margin: 0.2in; }"
+    : "@page { size: 17in 11in landscape; margin: 0.2in; }";
+}
+
+// ============================================================================
+// 6. COORDINATE, SNAPPING & PERMIT SCOPE-CHECK HELPERS
+// ============================================================================
+function screenToSvg(clientX, clientY) {
+  const pt = svg.createSVGPoint();
+  pt.x = clientX; pt.y = clientY;
+  const ctm = svg.getScreenCTM();
+  if (!ctm) return { x: 0, y: 0 };
+  const r = pt.matrixTransform(ctm.inverse());
+  return { x: r.x, y: r.y };
+}
+
+function screenToWorld(clientX, clientY) {
+  const pt = svg.createSVGPoint();
+  pt.x = clientX; pt.y = clientY;
+  const ctm = drawingWorldEl.getScreenCTM();
+  if (!ctm) return { x: 0, y: 0 };
+  const r = pt.matrixTransform(ctm.inverse());
+  return { x: r.x / PX_PER_FT, y: r.y / PX_PER_FT };
+}
+
+function isPointInScope(x, y) {
+  if (!ui.permitMode || !data.scopeBox || !data.scopeBox.visible) return true;
+  const s = data.scopeBox;
+  const tol = 0.35;
+  return x >= s.x - tol && x <= s.x + s.w + tol && y >= s.y - tol && y <= s.y + s.h + tol;
+}
+
+function isSegmentInScope(x1, y1, x2, y2) {
+  if (!ui.permitMode || !data.scopeBox || !data.scopeBox.visible) return true;
+  return isPointInScope((x1 + x2) / 2, (y1 + y2) / 2) || (isPointInScope(x1, y1) && isPointInScope(x2, y2));
+}
+
+function snapPoint(x, y, excludeWallId = null) {
+  ui.snapIndicator = null;
+  if (ui.snapEndpoint) {
+    let bestD = 0.65, bestPt = null;
+    for (const w of data.walls) {
+      if (w.id === excludeWallId) continue;
+      const d1 = dist(x, y, w.x1, w.y1);
+      if (d1 < bestD) { bestD = d1; bestPt = { x: w.x1, y: w.y1 }; }
+      const d2 = dist(x, y, w.x2, w.y2);
+      if (d2 < bestD) { bestD = d2; bestPt = { x: w.x2, y: w.y2 }; }
+    }
+    if (bestPt) { ui.snapIndicator = { x: bestPt.x, y: bestPt.y }; return bestPt; }
+  }
+  if (ui.snapGrid && ui.gridInc > 0) {
+    const inc = ui.gridInc;
+    return { x: round2(Math.round(x / inc) * inc), y: round2(Math.round(y / inc) * inc) };
+  }
+  return { x: round2(x), y: round2(y) };
+}
+
+function applyOrtho(x1, y1, x2, y2, force) {
+  if (!force) return { x: x2, y: y2 };
+  const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+  if (len < 0.01) return { x: x2, y: y2 };
+  const snapAng = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+  return { x: round2(x1 + Math.cos(snapAng) * len), y: round2(y1 + Math.sin(snapAng) * len) };
+}
+
+function findNearestWallPoint(x, y, maxDist = 1.2) {
+  if (!ui.snapWall) return null;
+  let best = null, bestD = maxDist;
+  for (const w of data.walls) {
+    const dx = w.x2 - w.x1, dy = w.y2 - w.y1, lenSq = dx * dx + dy * dy;
+    if (lenSq < 0.0001) continue;
+    let t = Math.max(0, Math.min(1, ((x - w.x1) * dx + (y - w.y1) * dy) / lenSq));
+    const px = w.x1 + t * dx, py = w.y1 + t * dy, d = dist(x, y, px, py);
+    if (d < bestD) {
+      bestD = d;
+      const ang = Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
+      const cross = dx * (y - py) - dy * (x - px);
+      best = { x: round2(px), y: round2(py), angle: ang, orientAngle: cross >= 0 ? ang : (ang + 180) % 360, wall: w };
+    }
+  }
+  return best;
+}
+
+function el(tag, attrs = {}, parent = null) {
+  const n = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+
+function getSelectedObject() {
+  if (!ui.selected) return null;
+  if (ui.selected.type === "scope") return data.scopeBox;
+  const map = { wall: data.walls, door: data.doors, window: data.windows, stair: data.stairs, mep: data.mep, dim: data.dims, label: data.labels };
+  const arr = map[ui.selected.type];
+  return arr ? arr.find(o => o.id === ui.selected.id) || null : null;
+}
+
+// ============================================================================
+// 7. SVG RENDERER (STRICT ZERO-OVERLAP ARCHITECTURAL SHEET)
+// ============================================================================
+function render() {
+  const layout = getSheetLayout();
+  const clipRect = document.getElementById("safe-clip-rect");
+  clipRect.setAttribute("x", layout.safe.x);
+  clipRect.setAttribute("y", layout.safe.y);
+  clipRect.setAttribute("width", layout.safe.w);
+  clipRect.setAttribute("height", layout.safe.h);
+
+  updateWorldFitTransform();
+  renderSheetBg(layout);
+  renderGrid();
+  renderStairs();
+  renderWalls();
+  renderOpenings();
+  renderMepSymbols();
+  renderScopeBox();
+  renderDims();
+  renderLabels();
+  renderSheetFrame(layout);
+  renderHandles();
+  renderSnapIndicator();
+}
+
+function renderSheetBg(layout) {
+  const g = document.getElementById("layer-sheet-bg");
+  g.innerHTML = "";
+  el("rect", { x: 0, y: 0, width: layout.sw, height: layout.sh, fill: "#ffffff" }, g);
+}
+
+function renderGrid() {
+  const g = document.getElementById("layer-grid");
+  g.innerHTML = "";
+  if (!ui.layers.grid || (ui.exporting && ui.hideGridOnExport)) return;
+
+  const wb = computeWorldBoundsPx();
+  const xStart = Math.floor(wb.x / PX_PER_FT) - 10;
+  const xEnd = Math.ceil((wb.x + wb.w) / PX_PER_FT) + 10;
+  const yStart = Math.floor(wb.y / PX_PER_FT) - 10;
+  const yEnd = Math.ceil((wb.y + wb.h) / PX_PER_FT) + 10;
+
+  for (let x = xStart; x <= xEnd; x++) {
+    el("line", {
+      x1: wx(x), y1: wy(yStart), x2: wx(x), y2: wy(yEnd),
+      stroke: x % 5 === 0 ? "#dbeafe" : "#eff6ff",
+      "stroke-width": x % 5 === 0 ? 1 : 0.6
+    }, g);
+  }
+  for (let y = yStart; y <= yEnd; y++) {
+    el("line", {
+      x1: wx(xStart), y1: wy(y), x2: wx(xEnd), y2: wy(y),
+      stroke: y % 5 === 0 ? "#dbeafe" : "#eff6ff",
+      "stroke-width": y % 5 === 0 ? 1 : 0.6
+    }, g);
+  }
+}
+
+function renderStairs() {
+  const g = document.getElementById("layer-stairs");
+  g.innerHTML = "";
+  if (!ui.layers.stairs) return;
+
+  for (const st of data.stairs) {
+    const isSel = ui.selected && ui.selected.type === "stair" && ui.selected.id === st.id;
+    const inScope = isPointInScope(st.x + st.w / 2, st.y + st.h / 2);
+    const op = inScope ? 1 : 0.35;
+    const col = isSel ? "#2563eb" : "#111827";
+    const wPx = st.w * PX_PER_FT, hPx = st.h * PX_PER_FT;
+
+    const sg = el("g", {
+      class: "cad-selectable", "data-type": "stair", "data-id": st.id,
+      opacity: op,
+      transform: `translate(${wx(st.x)} ${wy(st.y)}) rotate(${st.angle || 0})`
+    }, g);
+
+    el("rect", { x: 0, y: 0, width: wPx, height: hPx, fill: "#ffffff", stroke: col, "stroke-width": isSel ? 2.2 : 1.4 }, sg);
+
+    const n = Math.max(3, st.treads || 10);
+    if (st.preset === "uturn") {
+      const landW = Math.min(wPx * 0.32, hPx * 0.55);
+      const runW = wPx - landW;
+      const halfH = hPx / 2;
+      el("line", { x1: 0, y1: halfH, x2: runW, y2: halfH, stroke: col, "stroke-width": 1.6 }, sg);
+      el("line", { x1: runW, y1: 0, x2: runW, y2: hPx, stroke: col, "stroke-width": 1.2 }, sg);
+      const step = runW / n;
+      for (let i = 1; i < n; i++) {
+        el("line", { x1: i * step, y1: 0, x2: i * step, y2: hPx, stroke: col, "stroke-width": 0.9 }, sg);
+      }
+      // Direction arrow
+      el("path", { d: `M 10 ${halfH * 0.5} L ${runW + landW * 0.5} ${halfH * 0.5} L ${runW + landW * 0.5} ${halfH * 1.5} L 12 ${halfH * 1.5}`, fill: "none", stroke: col, "stroke-width": 1.2 }, sg);
+      el("polygon", { points: `10,${halfH * 1.5} 18,${halfH * 1.5 - 4} 18,${halfH * 1.5 + 4}`, fill: col }, sg);
+    } else if (st.preset === "lshape") {
+      const landW = Math.min(wPx * 0.35, hPx * 0.6);
+      const runW = wPx - landW;
+      el("line", { x1: runW, y1: 0, x2: runW, y2: hPx, stroke: col, "stroke-width": 1.2 }, sg);
+      const step = runW / n;
+      for (let i = 1; i < n; i++) {
+        el("line", { x1: i * step, y1: 0, x2: i * step, y2: hPx, stroke: col, "stroke-width": 0.9 }, sg);
+      }
+      el("path", { d: `M 10 ${hPx / 2} L ${runW + landW / 2} ${hPx / 2} L ${runW + landW / 2} ${hPx - 8}`, fill: "none", stroke: col, "stroke-width": 1.2 }, sg);
+      el("polygon", { points: `${runW + landW / 2},${hPx - 6} ${runW + landW / 2 - 4},${hPx - 14} ${runW + landW / 2 + 4},${hPx - 14}`, fill: col }, sg);
+    } else {
+      // Straight run
+      const step = wPx / n;
+      for (let i = 1; i < n; i++) {
+        el("line", { x1: i * step, y1: 0, x2: i * step, y2: hPx, stroke: col, "stroke-width": 0.9 }, sg);
+      }
+      el("line", { x1: 10, y1: hPx / 2, x2: wPx - 12, y2: hPx / 2, stroke: col, "stroke-width": 1.3 }, sg);
+      el("polygon", { points: `${wPx - 8},${hPx / 2} ${wPx - 16},${hPx / 2 - 4.5} ${wPx - 16},${hPx / 2 + 4.5}`, fill: col }, sg);
+    }
+
+    // Break line & UP/DN label
+    const lbl = el("text", { x: wPx * 0.35, y: hPx / 2 - 5, "text-anchor": "middle", "font-family": "var(--font-mono)", "font-size": "9", "font-weight": "700", fill: col }, sg);
+    lbl.textContent = st.dirLabel || "DN";
+  }
+}
+
+function renderWalls() {
+  const g = document.getElementById("layer-walls");
+  g.innerHTML = "";
+  if (!ui.layers.walls) return;
+
+  for (const w of data.walls) {
+    const isSel = ui.selected && ui.selected.type === "wall" && ui.selected.id === w.id;
+    const inScope = isSegmentInScope(w.x1, w.y1, w.x2, w.y2);
+    const op = inScope ? 1 : 0.35;
+    const x1 = wx(w.x1), y1 = wy(w.y1), x2 = wx(w.x2), y2 = wy(w.y2);
+    const lenPx = Math.hypot(x2 - x1, y2 - y1);
+    const angDeg = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+    const thickPx = Math.max(4.5, ((w.thickness || 4.5) / 12) * PX_PER_FT);
+    const ext = thickPx / 2;
+
+    const wg = el("g", {
+      class: "cad-selectable", "data-type": "wall", "data-id": w.id,
+      opacity: op,
+      transform: `translate(${x1} ${y1}) rotate(${angDeg})`
+    }, g);
+
+    const selStroke = "#2563eb";
+    if (w.wallType === "half") {
+      el("rect", {
+        x: -ext, y: -thickPx / 2, width: lenPx + thickPx, height: thickPx,
+        fill: "url(#pat-half-hatch)", stroke: isSel ? selStroke : "#475569",
+        "stroke-width": isSel ? 2.2 : 1.3, "stroke-dasharray": "6,3"
+      }, wg);
+      if (w.callout) renderWallCallout(wg, lenPx, thickPx, angDeg, w.callout, isSel ? selStroke : "#475569");
+    } else if (w.wallType === "half_glass") {
+      const glassCol = isSel ? selStroke : (ui.permitMode ? "#111827" : "#0284c7");
+      const glassTint = ui.permitMode ? "#ffffff" : "#e0f2fe";
+      el("rect", {
+        x: -ext, y: -thickPx / 2, width: lenPx + thickPx, height: thickPx,
+        fill: glassTint, stroke: isSel ? selStroke : "#334155", "stroke-width": isSel ? 2.2 : 1.3
+      }, wg);
+      const gy = Math.max(1.6, thickPx * 0.2);
+      el("line", { x1: 0, y1: -gy, x2: lenPx, y2: -gy, stroke: glassCol, "stroke-width": 1.3 }, wg);
+      el("line", { x1: 0, y1:  gy, x2: lenPx, y2:  gy, stroke: glassCol, "stroke-width": 1.3 }, wg);
+      for (let mx = 40; mx < lenPx - 20; mx += 60) {
+        el("line", { x1: mx, y1: -thickPx / 2, x2: mx, y2: thickPx / 2, stroke: glassCol, "stroke-width": 1.2 }, wg);
+      }
+      if (w.callout) renderWallCallout(wg, lenPx, thickPx, angDeg, w.callout, glassCol);
+    } else {
+      const fillStyle = w.style === "solid" ? "#111827" : (ui.permitMode ? "url(#pat-wall-hatch-bw)" : "url(#pat-wall-hatch)");
+      el("rect", {
+        x: -ext, y: -thickPx / 2, width: lenPx + thickPx, height: thickPx,
+        fill: fillStyle, stroke: isSel ? selStroke : "#111827", "stroke-width": isSel ? 2.4 : (ui.permitMode && inScope ? 1.8 : 1.4)
+      }, wg);
+    }
+
+    el("line", { x1: 0, y1: 0, x2: lenPx, y2: 0, stroke: "transparent", "stroke-width": Math.max(16, thickPx + 8) }, wg);
+  }
+}
+
+function renderWallCallout(wg, lenPx, thickPx, angDeg, text, color) {
+  const flip = angDeg > 90 || angDeg <= -90;
+  const cg = el("g", { transform: `translate(${lenPx / 2} ${-thickPx / 2 - 7}) rotate(${flip ? 180 : 0})` }, wg);
+  const bw = text.length * 5.2 + 10;
+  el("rect", { x: -bw / 2, y: -9, width: bw, height: 11, fill: "#ffffff", opacity: 0.92 }, cg);
+  const ct = el("text", {
+    x: 0, y: 0, "text-anchor": "middle",
+    "font-family": "var(--font-mono)", "font-size": "8", "font-weight": "700", fill: color
+  }, cg);
+  ct.textContent = text;
+}
+
+function renderOpenings() {
+  const g = document.getElementById("layer-openings");
+  g.innerHTML = "";
+  if (!ui.layers.openings) return;
+
+  for (const d of data.doors) {
+    const isSel = ui.selected && ui.selected.type === "door" && ui.selected.id === d.id;
+    const op = isPointInScope(d.x, d.y) ? 1 : 0.35;
+    const cx = wx(d.x), cy = wy(d.y), wPx = d.width * PX_PER_FT, halfW = wPx / 2;
+    const col = isSel ? "#2563eb" : "#111827";
+
+    const dg = el("g", {
+      class: "cad-selectable", "data-type": "door", "data-id": d.id,
+      opacity: op,
+      transform: `translate(${cx} ${cy}) rotate(${d.angle})`
+    }, g);
+
+    el("rect", { x: -halfW, y: -6.5, width: wPx, height: 13, fill: "#ffffff" }, dg);
+    el("line", { x1: -halfW, y1: -6.5, x2: -halfW, y2: 6.5, stroke: col, "stroke-width": 1.6 }, dg);
+    el("line", { x1:  halfW, y1: -6.5, x2:  halfW, y2: 6.5, stroke: col, "stroke-width": 1.6 }, dg);
+
+    const hx = d.hinge * halfW, closedX = -hx, oy = d.swing * wPx;
+    const sweep = (d.hinge * d.swing < 0) ? 1 : 0;
+    el("line", { x1: hx, y1: 0, x2: hx, y2: oy, stroke: col, "stroke-width": 2.0 }, dg);
+    el("path", {
+      d: `M ${closedX} 0 A ${wPx} ${wPx} 0 0 ${sweep} ${hx} ${oy}`,
+      fill: "none", stroke: isSel ? "#2563eb" : "#475569", "stroke-width": 0.95, "stroke-dasharray": "4,3"
+    }, dg);
+    el("rect", { x: -halfW, y: -12, width: wPx, height: 24, fill: "transparent" }, dg);
+  }
+
+  for (const win of data.windows) {
+    const isSel = ui.selected && ui.selected.type === "window" && ui.selected.id === win.id;
+    const op = isPointInScope(win.x, win.y) ? 1 : 0.35;
+    const cx = wx(win.x), cy = wy(win.y), wPx = win.width * PX_PER_FT, halfW = wPx / 2;
+    const col = isSel ? "#2563eb" : "#111827";
+
+    const wg = el("g", {
+      class: "cad-selectable", "data-type": "window", "data-id": win.id,
+      opacity: op,
+      transform: `translate(${cx} ${cy}) rotate(${win.angle})`
+    }, g);
+
+    el("rect", { x: -halfW, y: -5.5, width: wPx, height: 11, fill: "#ffffff", stroke: col, "stroke-width": isSel ? 2.2 : 1.4 }, wg);
+    el("line", { x1: -halfW, y1: -1.8, x2: halfW, y2: -1.8, stroke: col, "stroke-width": 0.9 }, wg);
+    el("line", { x1: -halfW, y1:  1.8, x2: halfW, y2:  1.8, stroke: col, "stroke-width": 0.9 }, wg);
+    el("rect", { x: -halfW, y: -12, width: wPx, height: 24, fill: "transparent" }, wg);
+  }
+}
+
+function renderMepSymbols() {
+  const containers = {
+    electrical: document.getElementById("layer-mep-electrical"),
+    safety:     document.getElementById("layer-mep-safety"),
+    plumbing:   document.getElementById("layer-mep-plumbing"),
+    hvac:       document.getElementById("layer-mep-hvac")
+  };
+  Object.values(containers).forEach(c => c.innerHTML = "");
+
+  for (const s of data.mep) {
+    const def = MEP_CATALOG[s.type];
+    if (!def || !ui.layers[def.cat]) continue;
+
+    const isSel = ui.selected && ui.selected.type === "mep" && ui.selected.id === s.id;
+    const op = isPointInScope(s.x, s.y) ? 1 : 0.35;
+    const color = isSel ? "#2563eb" : getCatColor(def.cat, ui.permitMode);
+    const sc = s.scale || 1;
+
+    const sg = el("g", {
+      class: "cad-selectable", "data-type": "mep", "data-id": s.id,
+      opacity: op,
+      transform: `translate(${wx(s.x)} ${wy(s.y)}) rotate(${s.angle || 0}) scale(${sc})`
+    }, containers[def.cat]);
+
+    if (isSel) {
+      el("circle", { cx: 0, cy: 8, r: 17, fill: "rgba(37,99,235,0.12)", stroke: "#2563eb", "stroke-width": 1.2, "stroke-dasharray": "3,2" }, sg);
+    }
+
+    sg.innerHTML += buildSymbolMarkup(s.type, color, ui.permitMode);
+
+    if (s.tag) {
+      const tg = el("g", { transform: `translate(0, 24) rotate(${-(s.angle || 0)})` }, sg);
+      const t = el("text", {
+        x: 0, y: 0, "text-anchor": "middle",
+        "font-family": "var(--font-mono)", "font-size": "8.5", "font-weight": "700", fill: color
+      }, tg);
+      t.textContent = s.tag;
+    }
+
+    el("circle", { cx: 0, cy: 8, r: 15, fill: "transparent" }, sg);
+  }
+}
+
+function renderScopeBox() {
+  const g = document.getElementById("layer-scope");
+  g.innerHTML = "";
+  if (!ui.layers.scope || !data.scopeBox || !data.scopeBox.visible) return;
+
+  const s = data.scopeBox;
+  const isSel = ui.selected && ui.selected.type === "scope";
+  const col = isSel ? "#2563eb" : (ui.permitMode ? "#111827" : "#dc2626");
+  const x = wx(s.x), y = wy(s.y), w = s.w * PX_PER_FT, h = s.h * PX_PER_FT;
+
+  const sg = el("g", { class: "cad-selectable", "data-type": "scope", "data-id": "scope" }, g);
+  el("rect", {
+    x, y, width: w, height: h,
+    fill: "none", stroke: col,
+    "stroke-width": isSel ? 2.6 : 2.0,
+    "stroke-dasharray": "14,5,3,5"
+  }, sg);
+
+  if (s.label) {
+    const bw = s.label.length * 5.2 + 12;
+    el("rect", { x: x + 8, y: y - 14, width: bw, height: 15, fill: "#ffffff", stroke: col, "stroke-width": 0.9 }, sg);
+    const t = el("text", {
+      x: x + 14, y: y - 3.5,
+      "font-family": "var(--font-mono)", "font-size": "8.2", "font-weight": "700", fill: col
+    }, sg);
+    t.textContent = s.label;
+  }
+}
+
+function renderDims() {
+  const g = document.getElementById("layer-dims");
+  g.innerHTML = "";
+  if (!ui.layers.dims) return;
+
+  for (const dm of data.dims) {
+    const isSel = ui.selected && ui.selected.type === "dim" && ui.selected.id === dm.id;
+    const op = isSegmentInScope(dm.x1, dm.y1, dm.x2, dm.y2) ? 1 : 0.45;
+    const x1 = wx(dm.x1), y1 = wy(dm.y1), x2 = wx(dm.x2), y2 = wy(dm.y2);
+    const dx = x2 - x1, dy = y2 - y1, lenPx = Math.hypot(dx, dy);
+    if (lenPx < 1) continue;
+
+    const nx = -dy / lenPx, ny = dx / lenPx;
+    const offPx = dm.offset * PX_PER_FT;
+    const ox1 = x1 + nx * offPx, oy1 = y1 + ny * offPx;
+    const ox2 = x2 + nx * offPx, oy2 = y2 + ny * offPx;
+
+    const col = isSel ? "#2563eb" : "#111827";
+    const extCol = isSel ? "#60a5fa" : "#64748b";
+    const dir = offPx >= 0 ? 1 : -1;
+
+    const dg = el("g", { class: "cad-selectable", "data-type": "dim", "data-id": dm.id, opacity: op }, g);
+
+    el("line", { x1: x1 + nx * 4 * dir, y1: y1 + ny * 4 * dir, x2: ox1 + nx * 5 * dir, y2: oy1 + ny * 5 * dir, stroke: extCol, "stroke-width": 0.9 }, dg);
+    el("line", { x1: x2 + nx * 4 * dir, y1: y2 + ny * 4 * dir, x2: ox2 + nx * 5 * dir, y2: oy2 + ny * 5 * dir, stroke: extCol, "stroke-width": 0.9 }, dg);
+    el("line", { x1: ox1, y1: oy1, x2: ox2, y2: oy2, stroke: col, "stroke-width": isSel ? 1.8 : 1.0 }, dg);
+
+    const ang = Math.atan2(dy, dx);
+    const tk = 4.5, ta = ang + Math.PI / 4;
+    const tx = Math.cos(ta) * tk, ty = Math.sin(ta) * tk;
+    el("line", { x1: ox1 - tx, y1: oy1 - ty, x2: ox1 + tx, y2: oy1 + ty, stroke: col, "stroke-width": 1.6 }, dg);
+    el("line", { x1: ox2 - tx, y1: oy2 - ty, x2: ox2 + tx, y2: oy2 + ty, stroke: col, "stroke-width": 1.6 }, dg);
+
+    const valFt = dist(dm.x1, dm.y1, dm.x2, dm.y2);
+    const txtStr = dm.auto ? formatDimValue(valFt, ui.unitMode) : (dm.customText || formatDimValue(valFt, ui.unitMode));
+    const mx = (ox1 + ox2) / 2, my = (oy1 + oy2) / 2;
+    let deg = (ang * 180) / Math.PI;
+    if (deg > 90 || deg <= -90) deg += 180;
+
+    const tg = el("g", { transform: `translate(${mx} ${my}) rotate(${deg})` }, dg);
+    const bgW = txtStr.length * 6.2 + 8;
+    el("rect", { x: -bgW / 2, y: -13, width: bgW, height: 12, fill: "#ffffff", opacity: 0.94 }, tg);
+    const t = el("text", {
+      x: 0, y: -4, "text-anchor": "middle",
+      "font-family": "var(--font-mono)", "font-size": "10", "font-weight": "700", fill: col
+    }, tg);
+    t.textContent = txtStr;
+
+    el("line", { x1: ox1, y1: oy1, x2: ox2, y2: oy2, stroke: "transparent", "stroke-width": 14 }, dg);
+  }
+}
+
+function renderLabels() {
+  const g = document.getElementById("layer-labels");
+  g.innerHTML = "";
+  if (!ui.layers.labels) return;
+
+  for (const lbl of data.labels) {
+    const isSel = ui.selected && ui.selected.type === "label" && ui.selected.id === lbl.id;
+    const inScope = isPointInScope(lbl.x, lbl.y);
+    const op = inScope ? 1 : 0.45;
+    const lg = el("g", {
+      class: "cad-selectable", "data-type": "label", "data-id": lbl.id,
+      opacity: op,
+      transform: `translate(${wx(lbl.x)} ${wy(lbl.y)}) rotate(${lbl.angle || 0})`
+    }, g);
+
+    const lines = (lbl.text || "").split("\n");
+    const fs = lbl.fontSize || 12;
+    const lineH = fs * 1.3;
+    const startY = -((lines.length - 1) * lineH) / 2;
+
+    if (isSel) {
+      const maxLen = Math.max(...lines.map(l => l.length), 4);
+      const bw = maxLen * fs * 0.65 + 14;
+      const bh = lines.length * lineH + 10;
+      el("rect", { x: -bw / 2, y: -bh / 2 - 2, width: bw, height: bh, fill: "rgba(37,99,235,0.08)", stroke: "#2563eb", "stroke-width": 1.2, "stroke-dasharray": "4,2", rx: 3 }, lg);
+    }
+
+    lines.forEach((line, i) => {
+      const t = el("text", {
+        x: 0, y: startY + i * lineH + fs * 0.35, "text-anchor": "middle",
+        "font-family": "var(--font-sans)", "font-size": fs,
+        "font-weight": lbl.bold ? "700" : "500", "letter-spacing": "0.04em",
+        fill: isSel ? "#2563eb" : "#111827"
+      }, lg);
+      t.textContent = line;
+    });
+  }
+}
+
+// Word-wrap helper for clean architectural notes inside fixed strip width
+function wrapTextLines(text, maxChars) {
+  const out = [];
+  for (const para of (text || "").split("\n")) {
+    const words = para.split(" ");
+    let cur = "";
+    for (const w of words) {
+      if ((cur + " " + w).trim().length > maxChars && cur.length > 0) {
+        out.push(cur.trim());
+        cur = w;
+      } else {
+        cur = (cur + " " + w).trim();
+      }
+    }
+    if (cur) out.push(cur);
+  }
+  return out;
+}
+
+function getLegendEntries() {
+  const entries = [];
+  if (data.scopeBox && data.scopeBox.visible && ui.layers.scope) {
+    entries.push({ kind: "scope", name: "Limit of Work / Permit Scope" });
+  }
+  if (data.walls.some(w => w.wallType === "half_glass")) {
+    entries.push({ kind: "wall", wallType: "half_glass", name: "Half-Wall w/ Upper Glass" });
+  }
+  if (data.walls.some(w => w.wallType === "half")) {
+    entries.push({ kind: "wall", wallType: "half", name: "Half-Height / Knee Wall" });
+  }
+  if (data.stairs.length > 0 && ui.layers.stairs) {
+    entries.push({ kind: "stair", name: "Stairway Assembly", count: data.stairs.length });
+  }
+  const counts = {};
+  for (const s of data.mep) {
+    const def = MEP_CATALOG[s.type];
+    if (!def || !ui.layers[def.cat]) continue;
+    counts[s.type] = (counts[s.type] || 0) + 1;
+  }
+  for (const [type, count] of Object.entries(counts)) {
+    entries.push({ kind: "mep", type, name: MEP_CATALOG[type].name, cat: MEP_CATALOG[type].cat, count });
+  }
+  return entries;
+}
+
+function renderLegendEntry(g, ent, x, ry, w) {
+  if (ent.kind === "scope") {
+    const col = ui.permitMode ? "#111827" : "#dc2626";
+    el("line", { x1: x + 8, y1: ry, x2: x + 36, y2: ry, stroke: col, "stroke-width": 1.8, "stroke-dasharray": "8,3,2,3" }, g);
+    const txt = el("text", { x: x + 46, y: ry + 3, "font-size": "9.5", "font-weight": "600", fill: "#111827" }, g);
+    txt.textContent = ent.name;
+  } else if (ent.kind === "wall" && ent.wallType === "half_glass") {
+    const gc = ui.permitMode ? "#111827" : "#0284c7";
+    el("rect", { x: x + 8, y: ry - 4, width: 28, height: 8, fill: ui.permitMode ? "#fff" : "#e0f2fe", stroke: "#334155", "stroke-width": 1 }, g);
+    el("line", { x1: x + 8, y1: ry - 1.5, x2: x + 36, y2: ry - 1.5, stroke: gc, "stroke-width": 1 }, g);
+    el("line", { x1: x + 8, y1: ry + 1.5, x2: x + 36, y2: ry + 1.5, stroke: gc, "stroke-width": 1 }, g);
+    const txt = el("text", { x: x + 46, y: ry + 3, "font-size": "9.5", "font-weight": "600", fill: "#111827" }, g);
+    txt.textContent = ent.name;
+  } else if (ent.kind === "wall" && ent.wallType === "half") {
+    el("rect", { x: x + 8, y: ry - 4, width: 28, height: 8, fill: "url(#pat-half-hatch)", stroke: "#475569", "stroke-dasharray": "4,2", "stroke-width": 1 }, g);
+    const txt = el("text", { x: x + 46, y: ry + 3, "font-size": "9.5", "font-weight": "600", fill: "#111827" }, g);
+    txt.textContent = ent.name;
+  } else if (ent.kind === "stair") {
+    el("rect", { x: x + 8, y: ry - 5, width: 28, height: 10, fill: "#fff", stroke: "#111827", "stroke-width": 1 }, g);
+    for (let i = 1; i <= 4; i++) el("line", { x1: x + 8 + i * 5.6, y1: ry - 5, x2: x + 8 + i * 5.6, y2: ry + 5, stroke: "#111827", "stroke-width": 0.7 }, g);
+    const txt = el("text", { x: x + 46, y: ry + 3, "font-size": "9.5", "font-weight": "600", fill: "#111827" }, g);
+    txt.textContent = ent.name;
+    const cnt = el("text", { x: x + w - 8, y: ry + 3, "text-anchor": "end", "font-family": "var(--font-mono)", "font-size": "9", "font-weight": "700", fill: "#475569" }, g);
+    cnt.textContent = `(${ent.count})`;
+  } else if (ent.kind === "mep") {
+    const col = getCatColor(ent.cat, ui.permitMode);
+    const sc = (ent.type === "toilet" || ent.type === "break_sink" || ent.type.startsWith("hvac_")) ? 0.30 : 0.56;
+    const iy = (ent.type.startsWith("hvac_") || ent.type === "recessed_light" || ent.type === "exhaust_fan" || ent.type === "floor_drain") ? ry : ry - 4.5;
+    const ig = el("g", { transform: `translate(${x + 22} ${iy}) scale(${sc})` }, g);
+    ig.innerHTML = buildSymbolMarkup(ent.type, col, ui.permitMode);
+    const txt = el("text", { x: x + 46, y: ry + 3, "font-size": "9.5", "font-weight": "600", fill: "#111827" }, g);
+    txt.textContent = ent.name;
+    const cnt = el("text", { x: x + w - 8, y: ry + 3, "text-anchor": "end", "font-family": "var(--font-mono)", "font-size": "9", "font-weight": "700", fill: "#475569" }, g);
+    cnt.textContent = `(${ent.count})`;
+  }
+}
+
+function renderSheetFrame(layout) {
+  const g = document.getElementById("layer-sheet-frame");
+  g.innerHTML = "";
+  const { sw, sh, m, strip } = layout;
+
+  // Outer Double Architectural Border
+  el("rect", { x: m, y: m, width: sw - m * 2, height: sh - m * 2, fill: "none", stroke: "#111827", "stroke-width": 2.4 }, g);
+  el("rect", { x: m + 5, y: m + 5, width: sw - m * 2 - 10, height: sh - m * 2 - 10, fill: "none", stroke: "#111827", "stroke-width": 0.9 }, g);
+
+  const scaleVal = data.meta.scaleManual
+    ? data.meta.scaleNote
+    : (ui.unitMode === "ftin" ? "AS NOTED (FT-IN)" : "AS NOTED (DECIMAL FT)");
+
+  const entries = ui.showLegend ? getLegendEntries() : [];
+  const pxPerFtOnSheet = PX_PER_FT * ui.worldTransform.scale;
+
+  if (ui.stripLayout === "right") {
+    // Solid white background for the Right Architectural Strip + dividing line
+    el("rect", { x: strip.x, y: strip.y, width: strip.w, height: strip.h, fill: "#ffffff", stroke: "#111827", "stroke-width": 1.6 }, g);
+
+    const sx = strip.x, swid = strip.w;
+    const titleH = 200;
+    const scaleH = 74;
+    const notesH = 225;
+    const titleY = strip.y + strip.h - titleH;
+    const scaleY = titleY - scaleH;
+    const notesY = scaleY - notesH;
+    const legendY = strip.y;
+    const legendH = notesY - legendY;
+
+    // 1. DRAWING & MEP SYMBOL LEGEND (Top of Right Strip)
+    if (ui.showLegend) {
+      el("rect", { x: sx, y: legendY, width: swid, height: 24, fill: "#f1f5f9", stroke: "#111827", "stroke-width": 1.1 }, g);
+      const lhdr = el("text", { x: sx + 10, y: legendY + 15.5, "font-size": "9.5", "font-weight": "700", "letter-spacing": "0.06em", fill: "#111827" }, g);
+      lhdr.textContent = "DRAWING & MEP SYMBOL LEGEND";
+
+      if (entries.length === 0) {
+        const emptyT = el("text", { x: sx + 12, y: legendY + 46, "font-size": "9.5", fill: "#64748b" }, g);
+        emptyT.textContent = "Place MEP symbols or stairs to auto-populate.";
+      } else {
+        const availH = legendH - 34;
+        const rowH = Math.min(23, Math.max(15, Math.floor(availH / entries.length)));
+        entries.forEach((ent, idx) => {
+          const ry = legendY + 38 + idx * rowH;
+          if (ry < notesY - 8) renderLegendEntry(g, ent, sx + 4, ry, swid - 8);
+        });
+      }
+    }
+
+    // 2. GENERAL & FIELD SURVEY NOTES (Middle of Right Strip)
+    el("line", { x1: sx, y1: notesY, x2: sx + swid, y2: notesY, stroke: "#111827", "stroke-width": 1.4 }, g);
+    el("rect", { x: sx, y: notesY, width: swid, height: 22, fill: "#f1f5f9", stroke: "#111827", "stroke-width": 1.1 }, g);
+    const nhdr = el("text", { x: sx + 10, y: notesY + 14.5, "font-size": "9.5", "font-weight": "700", "letter-spacing": "0.06em", fill: "#111827" }, g);
+    nhdr.textContent = "GENERAL & FIELD SURVEY NOTES";
+
+    const maxChars = Math.max(36, Math.floor((swid - 20) / 5.4));
+    const noteLines = wrapTextLines(data.meta.notes, maxChars);
+    noteLines.slice(0, 14).forEach((line, i) => {
+      const nt = el("text", { x: sx + 10, y: notesY + 36 + i * 13, "font-family": "var(--font-mono)", "font-size": "8.3", fill: "#1e293b" }, g);
+      nt.textContent = line;
+    });
+
+    // 3. CALIBRATED GRAPHIC SCALE BAR & NORTH ARROW
+    el("line", { x1: sx, y1: scaleY, x2: sx + swid, y2: scaleY, stroke: "#111827", "stroke-width": 1.4 }, g);
+    const scX = sx + 14, scY = scaleY + 34;
+    const scHdr = el("text", { x: scX, y: scY - 12, "font-size": "8.5", "font-weight": "700", "letter-spacing": "0.05em", fill: "#111827" }, g);
+    scHdr.textContent = "GRAPHIC SCALE (CALIBRATED FEET)";
+
+    // Choose 10 FT or 20 FT bar to fit cleanly inside right strip
+    const barMaxFt = (10 * pxPerFtOnSheet <= swid - 95) ? 10 : 5;
+    const segs = barMaxFt === 10
+      ? [{ s: 0, e: 2, f: "#111827" }, { s: 2, e: 5, f: "#ffffff" }, { s: 5, e: 10, f: "#111827" }]
+      : [{ s: 0, e: 1, f: "#111827" }, { s: 1, e: 2.5, f: "#ffffff" }, { s: 2.5, e: 5, f: "#111827" }];
+    segs.forEach(sg => {
+      el("rect", { x: scX + sg.s * pxPerFtOnSheet, y: scY, width: (sg.e - sg.s) * pxPerFtOnSheet, height: 8, fill: sg.f, stroke: "#111827", "stroke-width": 1 }, g);
+    });
+    (barMaxFt === 10 ? [0, 2, 5, 10] : [0, 1, 2.5, 5]).forEach(v => {
+      const st = el("text", { x: scX + v * pxPerFtOnSheet, y: scY + 20, "text-anchor": "middle", "font-family": "var(--font-mono)", "font-size": "8.5", "font-weight": "700", fill: "#111827" }, g);
+      st.textContent = v === barMaxFt ? `${v} FT` : String(v);
+    });
+
+    // North Arrow
+    const ax = sx + swid - 36, ay = scaleY + scaleH / 2;
+    el("circle", { cx: ax, cy: ay, r: 21, fill: "#ffffff", stroke: "#111827", "stroke-width": 1.3 }, g);
+    el("polygon", { points: `${ax},${ay - 16} ${ax - 6},${ay + 4} ${ax},${ay - 1}`, fill: "#111827" }, g);
+    el("polygon", { points: `${ax},${ay - 16} ${ax + 6},${ay + 4} ${ax},${ay - 1}`, fill: "#ffffff", stroke: "#111827", "stroke-width": 1 }, g);
+    const nl = el("text", { x: ax, y: ay + 15, "text-anchor": "middle", "font-size": "9.5", "font-weight": "700", fill: "#111827" }, g);
+    nl.textContent = "N";
+
+    // 4. TITLE BLOCK (Bottom of Right Strip)
+    el("line", { x1: sx, y1: titleY, x2: sx + swid, y2: titleY, stroke: "#111827", "stroke-width": 1.8 }, g);
+    const t1 = el("text", { x: sx + 12, y: titleY + 28, "font-size": "12.5", "font-weight": "700", fill: "#111827" }, g);
+    t1.textContent = data.meta.title;
+    const t2 = el("text", { x: sx + 12, y: titleY + 46, "font-size": "9.5", "font-weight": "600", fill: "#475569" }, g);
+    t2.textContent = data.meta.subtitle;
+    const t3 = el("text", { x: sx + 12, y: titleY + 64, "font-size": "8.8", "font-weight": "500", fill: "#334155" }, g);
+    t3.textContent = data.meta.facility;
+
+    el("line", { x1: sx, y1: titleY + 76, x2: sx + swid, y2: titleY + 76, stroke: "#111827", "stroke-width": 1 }, g);
+    const cLbl = el("text", { x: sx + 12, y: titleY + 90, "font-size": "7.5", "font-weight": "700", "letter-spacing": "0.06em", fill: "#64748b" }, g);
+    cLbl.textContent = "CONTRACTOR / SUBMITTAL";
+    const cVal = el("text", { x: sx + 12, y: titleY + 106, "font-family": "var(--font-mono)", "font-size": "10.5", "font-weight": "700", fill: "#111827" }, g);
+    cVal.textContent = data.meta.contractor;
+
+    el("line", { x1: sx, y1: titleY + 118, x2: sx + swid, y2: titleY + 118, stroke: "#111827", "stroke-width": 1 }, g);
+    const col1 = sx + Math.round(swid * 0.45);
+    const col2 = sx + Math.round(swid * 0.74);
+    el("line", { x1: col1, y1: titleY + 118, x2: col1, y2: strip.y + strip.h, stroke: "#111827", "stroke-width": 1 }, g);
+    el("line", { x1: col2, y1: titleY + 118, x2: col2, y2: strip.y + strip.h, stroke: "#111827", "stroke-width": 1 }, g);
+
+    const cell = (x, lbl, val, big = false) => {
+      const l = el("text", { x: x + 8, y: titleY + 134, "font-size": "7.5", "font-weight": "700", "letter-spacing": "0.06em", fill: "#64748b" }, g);
+      l.textContent = lbl;
+      const v = el("text", { x: x + 8, y: titleY + 168, "font-family": "var(--font-mono)", "font-size": big ? "18" : "9.5", "font-weight": "700", fill: "#111827" }, g);
+      v.textContent = val;
+    };
+    cell(sx, "SCALE", scaleVal);
+    cell(col1, "DATE", data.meta.date);
+    cell(col2, "SHEET NO", data.meta.sheetNo, true);
+
+  } else {
+    // ================= BOTTOM FULL-WIDTH TITLE STRIP =================
+    el("rect", { x: strip.x, y: strip.y, width: strip.w, height: strip.h, fill: "#ffffff", stroke: "#111827", "stroke-width": 1.6 }, g);
+
+    const wNotes = Math.round(strip.w * 0.30);
+    const wLegend = Math.round(strip.w * 0.30);
+    const wScale = Math.round(strip.w * 0.16);
+    const xNotes = strip.x;
+    const xLegend = xNotes + wNotes;
+    const xScale = xLegend + wLegend;
+    const xTitle = xScale + wScale;
+    const wTitle = strip.x + strip.w - xTitle;
+
+    [xLegend, xScale, xTitle].forEach(x => {
+      el("line", { x1: x, y1: strip.y, x2: x, y2: strip.y + strip.h, stroke: "#111827", "stroke-width": 1.2 }, g);
+    });
+
+    // Notes
+    el("rect", { x: xNotes, y: strip.y, width: wNotes, height: 22, fill: "#f1f5f9", stroke: "#111827", "stroke-width": 1 }, g);
+    const nhdr = el("text", { x: xNotes + 10, y: strip.y + 14.5, "font-size": "9", "font-weight": "700", fill: "#111827" }, g);
+    nhdr.textContent = "GENERAL & FIELD SURVEY NOTES";
+    const noteLines = wrapTextLines(data.meta.notes, Math.floor((wNotes - 20) / 5.2));
+    noteLines.slice(0, 12).forEach((line, i) => {
+      const nt = el("text", { x: xNotes + 10, y: strip.y + 36 + i * 13, "font-family": "var(--font-mono)", "font-size": "8", fill: "#1e293b" }, g);
+      nt.textContent = line;
+    });
+
+    // Legend (2-column compact inside Bottom Strip)
+    el("rect", { x: xLegend, y: strip.y, width: wLegend, height: 22, fill: "#f1f5f9", stroke: "#111827", "stroke-width": 1 }, g);
+    const lhdr = el("text", { x: xLegend + 10, y: strip.y + 14.5, "font-size": "9", "font-weight": "700", fill: "#111827" }, g);
+    lhdr.textContent = "DRAWING & MEP SYMBOL LEGEND";
+    if (ui.showLegend) {
+      const half = Math.ceil(entries.length / 2);
+      const colW = wLegend / 2;
+      entries.forEach((ent, idx) => {
+        const col = idx < half ? 0 : 1;
+        const row = idx < half ? idx : idx - half;
+        const ry = strip.y + 36 + row * 21;
+        if (ry < strip.y + strip.h - 8) renderLegendEntry(g, ent, xLegend + col * colW, ry, colW - 4);
+      });
+    }
+
+    // Scale + North Arrow
+    const ax = xScale + wScale / 2, ay = strip.y + 58;
+    el("circle", { cx: ax, cy: ay, r: 22, fill: "#fff", stroke: "#111827", "stroke-width": 1.3 }, g);
+    el("polygon", { points: `${ax},${ay - 16} ${ax - 6},${ay + 4} ${ax},${ay - 1}`, fill: "#111827" }, g);
+    el("polygon", { points: `${ax},${ay - 16} ${ax + 6},${ay + 4} ${ax},${ay - 1}`, fill: "#fff", stroke: "#111827", "stroke-width": 1 }, g);
+    const nl = el("text", { x: ax, y: ay + 16, "text-anchor": "middle", "font-size": "10", "font-weight": "700", fill: "#111827" }, g);
+    nl.textContent = "N";
+    const scLbl = el("text", { x: xScale + 12, y: strip.y + strip.h - 46, "font-size": "8", "font-weight": "700", fill: "#111827" }, g);
+    scLbl.textContent = "GRAPHIC SCALE (FT)";
+    const bFt = (10 * pxPerFtOnSheet <= wScale - 24) ? 10 : 5;
+    el("rect", { x: xScale + 12, y: strip.y + strip.h - 38, width: bFt * pxPerFtOnSheet, height: 8, fill: "#111827" }, g);
+    const scEnd = el("text", { x: xScale + 12 + bFt * pxPerFtOnSheet, y: strip.y + strip.h - 18, "text-anchor": "end", "font-family": "var(--font-mono)", "font-size": "8.5", "font-weight": "700", fill: "#111827" }, g);
+    scEnd.textContent = `${bFt} FT`;
+
+    // Title Block
+    const t1 = el("text", { x: xTitle + 12, y: strip.y + 28, "font-size": "12.5", "font-weight": "700", fill: "#111827" }, g);
+    t1.textContent = data.meta.title;
+    const t2 = el("text", { x: xTitle + 12, y: strip.y + 46, "font-size": "9.5", "font-weight": "600", fill: "#475569" }, g);
+    t2.textContent = data.meta.subtitle;
+    const t3 = el("text", { x: xTitle + 12, y: strip.y + 64, "font-family": "var(--font-mono)", "font-size": "9.5", "font-weight": "700", fill: "#111827" }, g);
+    t3.textContent = `CONTRACTOR: ${data.meta.contractor}`;
+
+    const midY = strip.y + strip.h - 70;
+    el("line", { x1: xTitle, y1: midY, x2: xTitle + wTitle, y2: midY, stroke: "#111827", "stroke-width": 1.1 }, g);
+    const c1 = xTitle + Math.round(wTitle * 0.45);
+    const c2 = xTitle + Math.round(wTitle * 0.74);
+    el("line", { x1: c1, y1: midY, x2: c1, y2: strip.y + strip.h, stroke: "#111827", "stroke-width": 1 }, g);
+    el("line", { x1: c2, y1: midY, x2: c2, y2: strip.y + strip.h, stroke: "#111827", "stroke-width": 1 }, g);
+    const bCell = (x, lbl, val, big = false) => {
+      const l = el("text", { x: x + 8, y: midY + 16, "font-size": "7.5", "font-weight": "700", fill: "#64748b" }, g);
+      l.textContent = lbl;
+      const v = el("text", { x: x + 8, y: midY + 48, "font-family": "var(--font-mono)", "font-size": big ? "18" : "9.5", "font-weight": "700", fill: "#111827" }, g);
+      v.textContent = val;
+    };
+    bCell(xTitle, "SCALE", scaleVal);
+    bCell(c1, "DATE", data.meta.date);
+    bCell(c2, "SHEET NO", data.meta.sheetNo, true);
+  }
+}
+
+function renderHandles() {
+  const g = document.getElementById("layer-handles");
+  g.innerHTML = "";
+  const obj = getSelectedObject();
+  if (!obj || (ui.selected.type === "scope" && !obj.visible) || (ui.tool !== "select" && ui.tool !== "scope")) return;
+
+  const addH = (xFt, yFt, key) => {
+    el("circle", {
+      cx: wx(xFt), cy: wy(yFt), r: 6.5,
+      fill: "#ffffff", stroke: "#2563eb", "stroke-width": 2.2,
+      style: "cursor:pointer", "data-handle": key
+    }, g);
+  };
+
+  if (ui.selected.type === "wall" || ui.selected.type === "dim") {
+    addH(obj.x1, obj.y1, "p1");
+    addH(obj.x2, obj.y2, "p2");
+  } else if (ui.selected.type === "door" || ui.selected.type === "window" || ui.selected.type === "mep") {
+    addH(obj.x, obj.y, "center");
+  } else if (ui.selected.type === "stair") {
+    addH(obj.x + obj.w, obj.y + obj.h, "se");
+  } else if (ui.selected.type === "scope") {
+    addH(obj.x, obj.y, "nw");
+    addH(obj.x + obj.w, obj.y + obj.h, "se");
+  }
+}
+
+function renderSnapIndicator() {
+  const g = document.getElementById("layer-snap");
+  g.innerHTML = "";
+  if (!ui.snapIndicator) return;
+  const sx = wx(ui.snapIndicator.x), sy = wy(ui.snapIndicator.y);
+  el("rect", { x: sx - 5, y: sy - 5, width: 10, height: 10, fill: "none", stroke: "#10b981", "stroke-width": 2 }, g);
+}
+
+function renderPreview() {
+  const g = document.getElementById("layer-preview");
+  g.innerHTML = "";
+
+  if (ui.tool === "wall" && ui.drawWallStart) {
+    const s = ui.drawWallStart, e = ui.mouseWorld;
+    el("line", {
+      x1: wx(s.x), y1: wy(s.y), x2: wx(e.x), y2: wy(e.y),
+      stroke: ui.activeWallType === "half_glass" ? "#0284c7" : "#2563eb",
+      "stroke-width": 7, "stroke-opacity": 0.45, "stroke-linecap": "round"
+    }, g);
+    const len = dist(s.x, s.y, e.x, e.y);
+    const ang = Math.round((Math.atan2(e.y - s.y, e.x - s.x) * 180) / Math.PI);
+    const mx = (wx(s.x) + wx(e.x)) / 2, my = (wy(s.y) + wy(e.y)) / 2 - 14;
+    el("rect", { x: mx - 56, y: my - 12, width: 112, height: 18, rx: 4, fill: "#0f172a" }, g);
+    const t = el("text", { x: mx, y: my + 1, "text-anchor": "middle", "font-family": "var(--font-mono)", "font-size": "10", "font-weight": "700", fill: "#ffffff" }, g);
+    t.textContent = `${formatDimValue(len, ui.unitMode)} (${ang}°)`;
+  } else if (ui.tool === "door" || ui.tool === "window") {
+    const hit = findNearestWallPoint(ui.mouseWorld.x, ui.mouseWorld.y, 1.5);
+    const px = hit ? hit.x : ui.mouseWorld.x, py = hit ? hit.y : ui.mouseWorld.y;
+    const ang = hit ? hit.angle : 0;
+    const wPx = (ui.tool === "door" ? 3.0 : 4.0) * PX_PER_FT;
+    const pg = el("g", { transform: `translate(${wx(px)} ${wy(py)}) rotate(${ang})`, opacity: 0.7 }, g);
+    el("rect", { x: -wPx / 2, y: -5.5, width: wPx, height: 11, fill: "#dbeafe", stroke: "#2563eb", "stroke-width": 1.5 }, pg);
+  } else if (ui.tool === "stair") {
+    const w = ui.activeStairPreset === "uturn" ? 10 : 8;
+    const h = ui.activeStairPreset === "uturn" ? 7 : 4;
+    el("rect", {
+      x: wx(ui.mouseWorld.x), y: wy(ui.mouseWorld.y), width: w * PX_PER_FT, height: h * PX_PER_FT,
+      fill: "rgba(59,130,246,0.15)", stroke: "#2563eb", "stroke-width": 1.5, "stroke-dasharray": "5,3",
+      transform: `rotate(${ui.placeAngle} ${wx(ui.mouseWorld.x)} ${wy(ui.mouseWorld.y)})`
+    }, g);
+  } else if (ui.tool === "symbol" && ui.activeSymbolType) {
+    const def = MEP_CATALOG[ui.activeSymbolType];
+    let px = ui.mouseWorld.x, py = ui.mouseWorld.y, ang = ui.placeAngle;
+    if (def.wallSnap) {
+      const hit = findNearestWallPoint(px, py, 1.2);
+      if (hit) { px = hit.x; py = hit.y; ang = (hit.orientAngle + ui.placeAngle) % 360; }
+    }
+    const col = getCatColor(def.cat, ui.permitMode);
+    const pg = el("g", { transform: `translate(${wx(px)} ${wy(py)}) rotate(${ang})`, opacity: 0.75 }, g);
+    pg.innerHTML = buildSymbolMarkup(ui.activeSymbolType, col, ui.permitMode);
+  } else if (ui.tool === "dim" && ui.drawDimState) {
+    const ds = ui.drawDimState;
+    if (ds.step === 1) {
+      el("line", { x1: wx(ds.x1), y1: wy(ds.y1), x2: wx(ui.mouseWorld.x), y2: wy(ui.mouseWorld.y), stroke: "#2563eb", "stroke-dasharray": "5,3", "stroke-width": 1.5 }, g);
+    } else if (ds.step === 2) {
+      const dx = ds.x2 - ds.x1, dy = ds.y2 - ds.y1, len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len, ny = dx / len;
+      const off = (ui.mouseWorld.x - ds.x1) * nx + (ui.mouseWorld.y - ds.y1) * ny;
+      el("line", { x1: wx(ds.x1 + nx * off), y1: wy(ds.y1 + ny * off), x2: wx(ds.x2 + nx * off), y2: wy(ds.y2 + ny * off), stroke: "#2563eb", "stroke-width": 1.6 }, g);
+    }
+  }
+}
+
+// ============================================================================
+// 8. SIDEBARS (MEP PALETTE, LAYERS, SELECTION & SHEET/TITLE BLOCK)
+// ============================================================================
+function buildMepPalette() {
+  const container = document.getElementById("mep-palette-container");
+  container.innerHTML = "";
+
+  MEP_CATEGORIES.forEach(cat => {
+    const wrap = document.createElement("div");
+    wrap.className = "mep-cat";
+    const hdr = document.createElement("button");
+    hdr.className = "mep-cat-hdr";
+    hdr.innerHTML = `<span><span class="cat-dot" style="background:${cat.color}"></span>${cat.name}</span><span>▾</span>`;
+    const grid = document.createElement("div");
+    grid.className = "mep-grid";
+    hdr.addEventListener("click", () => {
+      grid.classList.toggle("collapsed");
+      hdr.lastElementChild.textContent = grid.classList.contains("collapsed") ? "▸" : "▾";
+    });
+
+    Object.entries(MEP_CATALOG).forEach(([key, def]) => {
+      if (def.cat !== cat.id) return;
+      const btn = document.createElement("button");
+      btn.className = "sym-btn";
+      btn.dataset.sym = key;
+      const sc = (key === "toilet" || key === "break_sink" || key.startsWith("hvac_")) ? 0.36 : 0.72;
+      const py = (key.startsWith("hvac_") || key === "recessed_light" || key === "exhaust_fan" || key === "floor_drain") ? 10 : 2;
+      btn.innerHTML = `
+        <svg viewBox="-16 -2 32 24"><g transform="translate(0,${py}) scale(${sc})">${buildSymbolMarkup(key, cat.color, false)}</g></svg>
+        <span>${def.name}</span>
+      `;
+      btn.addEventListener("click", () => {
+        ui.activeSymbolType = key;
+        ui.placeAngle = 0;
+        setTool("symbol");
+        document.querySelectorAll(".sym-btn").forEach(b => b.classList.toggle("active", b.dataset.sym === key));
+      });
+      grid.appendChild(btn);
+    });
+
+    wrap.appendChild(hdr);
+    wrap.appendChild(grid);
+    container.appendChild(wrap);
+  });
+}
+
+function buildLayerManager() {
+  const list = document.getElementById("layer-list");
+  const defs = [
+    ["walls",      "Walls & Structure",   "#e2e8f0"],
+    ["openings",   "Doors & Windows",     "#94a3b8"],
+    ["stairs",     "Stairways",           "#f59e0b"],
+    ["scope",      "Limit of Work Box",   "#ef4444"],
+    ["dims",       "Dimensions",          "#cbd5e1"],
+    ["labels",     "Room Labels",         "#cbd5e1"],
+    ["electrical", "Electrical & Data",   "#3b82f6"],
+    ["safety",     "Life Safety",         "#ef4444"],
+    ["plumbing",   "Plumbing",            "#06b6d4"],
+    ["hvac",       "HVAC",                "#8b5cf6"],
+    ["grid",       "Drafting Grid",       "#64748b"]
+  ];
+  list.innerHTML = defs.map(([k, label, dot]) => `
+    <label class="layer-row">
+      <span class="layer-left">
+        <input type="checkbox" data-layer="${k}" ${ui.layers[k] ? "checked" : ""} />
+        <span class="cat-dot" style="background:${dot}"></span>
+        ${label}
+      </span>
+    </label>
+  `).join("");
+  list.querySelectorAll("input[data-layer]").forEach(inp => {
+    inp.addEventListener("change", () => { ui.layers[inp.dataset.layer] = inp.checked; render(); });
+  });
+}
+
+const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+function renderSheetPanel() {
+  const panel = document.getElementById("rtab-sheet");
+  const scaleVal = data.meta.scaleManual
+    ? data.meta.scaleNote
+    : (ui.unitMode === "ftin" ? "AS NOTED (FT-IN)" : "AS NOTED (DECIMAL FT)");
+
+  panel.innerHTML = `
+    <div class="section">
+      <div class="section-hdr">Sheet Layout &amp; Print Settings</div>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <div class="field" style="margin:0;">
+          <label>Sheet Size</label>
+          <select id="sh-size" class="select">
+            <option value="tabloid" ${ui.sheetSize === "tabloid" ? "selected" : ""}>11"×17" Tabloid</option>
+            <option value="letter" ${ui.sheetSize === "letter" ? "selected" : ""}>8.5"×11" Letter</option>
+          </select>
+        </div>
+        <div class="field" style="margin:0;">
+          <label>Title Strip Layout</label>
+          <select id="sh-strip" class="select">
+            <option value="right" ${ui.stripLayout === "right" ? "selected" : ""}>Right Strip</option>
+            <option value="bottom" ${ui.stripLayout === "bottom" ? "selected" : ""}>Bottom Strip</option>
+          </select>
+        </div>
+      </div>
+      <label class="layer-row"><span class="layer-left"><input id="sh-legend" type="checkbox" ${ui.showLegend ? "checked" : ""} /> Show Symbol Legend</span></label>
+      <label class="layer-row"><span class="layer-left"><input id="sh-hidegrid" type="checkbox" ${ui.hideGridOnExport ? "checked" : ""} /> Hide Grid on Print / Export</span></label>
+      <button class="btn btn-primary btn-full" id="sh-auto-scale" style="margin-top:8px;">Use Automatic Scale Note</button>
+    </div>
+
+    <div class="section">
+      <div class="section-hdr">Title Block Information</div>
+      <div class="field"><label>Project Title</label><input id="m-title" class="input" value="${esc(data.meta.title)}" /></div>
+      <div class="field"><label>Subtitle</label><input id="m-sub" class="input" value="${esc(data.meta.subtitle)}" /></div>
+      <div class="field"><label>Facility / Location</label><input id="m-fac" class="input" value="${esc(data.meta.facility)}" /></div>
+      <div class="field"><label>Contractor</label><input id="m-cont" class="input mono" value="${esc(data.meta.contractor)}" /></div>
+      <div class="grid-2">
+        <div class="field"><label>Sheet No.</label><input id="m-no" class="input mono" value="${esc(data.meta.sheetNo)}" /></div>
+        <div class="field"><label>Date</label><input id="m-date" class="input" value="${esc(data.meta.date)}" /></div>
+      </div>
+      <div class="field"><label>Scale Note</label><input id="m-scale" class="input mono" value="${esc(scaleVal)}" /></div>
+      <div class="field"><label>General &amp; Field Survey Notes</label><textarea id="m-notes" rows="7" class="textarea mono" style="font-size:10px;">${esc(data.meta.notes)}</textarea></div>
+    </div>
+  `;
+
+  document.getElementById("sh-size").addEventListener("change", e => {
+    ui.sheetSize = e.target.value; updateDynamicPageCSS(); render(); fitSheetToView();
+  });
+  document.getElementById("sh-strip").addEventListener("change", e => {
+    ui.stripLayout = e.target.value; render(); fitSheetToView();
+  });
+  document.getElementById("sh-legend").addEventListener("change", e => { ui.showLegend = e.target.checked; render(); });
+  document.getElementById("sh-hidegrid").addEventListener("change", e => { ui.hideGridOnExport = e.target.checked; });
+  document.getElementById("sh-auto-scale").addEventListener("click", resetScaleNote);
+
+  const bind = (id, key) => document.getElementById(id).addEventListener("input", e => {
+    data.meta[key] = e.target.value;
+    if (key === "scaleNote") data.meta.scaleManual = true;
+    renderSheetFrame(getSheetLayout());
+    saveToStorage();
+  });
+  bind("m-title", "title"); bind("m-sub", "subtitle"); bind("m-fac", "facility");
+  bind("m-cont", "contractor"); bind("m-no", "sheetNo"); bind("m-date", "date");
+  bind("m-scale", "scaleNote"); bind("m-notes", "notes");
+}
+
+function resetScaleNote() {
+  data.meta.scaleManual = false;
+  data.meta.scaleNote = ui.unitMode === "ftin" ? "AS NOTED (FT-IN)" : "AS NOTED (DECIMAL FT)";
+  pushHistory();
+  render();
+  renderSheetPanel();
+  showToast("Automatic scale note enabled");
+}
+
+function renderInspector() {
+  renderSheetPanel();
+  const panel = document.getElementById("rtab-props");
+  const obj = getSelectedObject();
+
+  if (!obj) {
+    panel.innerHTML = `
+      <div style="font-size:11.5px; color:var(--text-muted); line-height:1.5; padding:4px;">
+        <p style="margin-bottom:10px; color:#e2e8f0; font-weight:600;">No Object Selected</p>
+        <p style="margin-bottom:10px;">Click any wall, door, window, stair, MEP symbol, dimension, label, or the Limit of Work box on the canvas to edit its properties here.</p>
+        <p>Switch to the <strong>Sheet / Title Block</strong> tab above to edit the Title Block, General Notes, Sheet Size, or Title Strip layout anytime.</p>
+      </div>
+    `;
+    return;
+  }
+
+  const type = ui.selected.type;
+
+  if (type === "wall") {
+    const len = dist(obj.x1, obj.y1, obj.x2, obj.y2);
+    const ang = Math.round((Math.atan2(obj.y2 - obj.y1, obj.x2 - obj.x1) * 180) / Math.PI);
+    panel.innerHTML = `
+      <div class="section">
+        <div class="section-hdr"><span style="color:#60a5fa;">Selected Wall</span><span class="mono">${formatDimValue(len, ui.unitMode)}</span></div>
+        <div class="field">
+          <label>Wall Type</label>
+          <select id="w-type" class="select">
+            <option value="full" ${obj.wallType === "full" ? "selected" : ""}>Full-Height Wall</option>
+            <option value="half" ${obj.wallType === "half" ? "selected" : ""}>Half-Wall / Knee Wall</option>
+            <option value="half_glass" ${obj.wallType === "half_glass" ? "selected" : ""}>Half-Wall w/ Upper Glass</option>
+          </select>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>Length (ft)</label><input id="w-len" type="number" step="0.01" class="input mono" value="${len.toFixed(2)}" /></div>
+          <div class="field"><label>Thickness (in)</label><input id="w-thick" type="number" step="0.5" class="input mono" value="${(obj.thickness || 4.5).toFixed(1)}" /></div>
+        </div>
+        <div class="grid-2" style="margin-bottom:8px;">
+          <div class="field" style="margin:0;"><label>Angle (°)</label><input id="w-ang" type="number" step="1" class="input mono" value="${ang}" /></div>
+          <div class="field" style="margin:0;">
+            <label>Fill Style</label>
+            <select id="w-style" class="select">
+              <option value="hatch" ${obj.style !== "solid" ? "selected" : ""}>Hatch</option>
+              <option value="solid" ${obj.style === "solid" ? "selected" : ""}>Solid</option>
+            </select>
+          </div>
+        </div>
+        <div class="field"><label>Wall Callout Tag</label><input id="w-callout" class="input mono" value="${esc(obj.callout || "")}" placeholder="HALF WALL / UPPER GLASS" /></div>
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <button class="btn btn-outline btn-full" id="w-split">Split Wall at Midpoint</button>
+          <button class="btn btn-outline btn-full" id="btn-dup">Duplicate (Ctrl+D)</button>
+          <button class="btn btn-danger btn-full" id="btn-del">Delete Wall (Del)</button>
+        </div>
+      </div>
+    `;
+    document.getElementById("w-type").addEventListener("change", e => {
+      obj.wallType = e.target.value;
+      if (obj.wallType === "half_glass" && !obj.callout) obj.callout = "HALF WALL / UPPER GLASS";
+      else if (obj.wallType === "half" && !obj.callout) obj.callout = '42" HALF WALL';
+      pushHistory(); render(); renderInspector();
+    });
+    document.getElementById("w-len").addEventListener("change", e => {
+      const nl = parseFloat(e.target.value);
+      if (nl > 0.1) {
+        const rad = Math.atan2(obj.y2 - obj.y1, obj.x2 - obj.x1);
+        obj.x2 = round2(obj.x1 + Math.cos(rad) * nl); obj.y2 = round2(obj.y1 + Math.sin(rad) * nl);
+        pushHistory(); render(); renderInspector();
+      }
+    });
+    document.getElementById("w-thick").addEventListener("input", e => { const v = parseFloat(e.target.value); if (v >= 1) { obj.thickness = v; render(); saveToStorage(); } });
+    document.getElementById("w-style").addEventListener("change", e => { obj.style = e.target.value; pushHistory(); render(); });
+    document.getElementById("w-ang").addEventListener("change", e => {
+      const l = dist(obj.x1, obj.y1, obj.x2, obj.y2), r = ((parseFloat(e.target.value) || 0) * Math.PI) / 180;
+      obj.x2 = round2(obj.x1 + Math.cos(r) * l); obj.y2 = round2(obj.y1 + Math.sin(r) * l);
+      pushHistory(); render(); renderInspector();
+    });
+    document.getElementById("w-callout").addEventListener("input", e => { obj.callout = e.target.value; render(); saveToStorage(); });
+    document.getElementById("w-split").addEventListener("click", () => {
+      const mx = round2((obj.x1 + obj.x2) / 2), my = round2((obj.y1 + obj.y2) / 2);
+      const w2 = { ...obj, id: uid("w"), x1: mx, y1: my };
+      obj.x2 = mx; obj.y2 = my; data.walls.push(w2);
+      pushHistory(); render(); renderInspector();
+    });
+    document.getElementById("btn-dup").addEventListener("click", duplicateSelected);
+    document.getElementById("btn-del").addEventListener("click", deleteSelected);
+  }
+
+  else if (type === "stair") {
+    panel.innerHTML = `
+      <div class="section">
+        <div class="section-hdr"><span style="color:#60a5fa;">Selected Stairway</span></div>
+        <div class="field">
+          <label>Configuration</label>
+          <select id="st-pre" class="select">
+            <option value="straight" ${obj.preset === "straight" ? "selected" : ""}>Straight Run</option>
+            <option value="uturn" ${obj.preset === "uturn" ? "selected" : ""}>U-Turn / Switchback</option>
+            <option value="lshape" ${obj.preset === "lshape" ? "selected" : ""}>L-Shaped w/ Landing</option>
+          </select>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>Length (ft)</label><input id="st-w" type="number" step="0.5" class="input mono" value="${obj.w.toFixed(1)}" /></div>
+          <div class="field"><label>Width (ft)</label><input id="st-h" type="number" step="0.5" class="input mono" value="${obj.h.toFixed(1)}" /></div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>Treads</label><input id="st-tr" type="number" min="3" max="24" class="input mono" value="${obj.treads || 10}" /></div>
+          <div class="field">
+            <label>Direction</label>
+            <select id="st-dir" class="select">
+              <option value="DN" ${obj.dirLabel === "DN" ? "selected" : ""}>DN</option>
+              <option value="UP" ${obj.dirLabel === "UP" ? "selected" : ""}>UP</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <button class="btn btn-outline btn-full" id="st-rot">Rotate 90° (R)</button>
+          <button class="btn btn-danger btn-full" id="btn-del">Delete Stairway</button>
+        </div>
+      </div>
+    `;
+    document.getElementById("st-pre").addEventListener("change", e => { obj.preset = e.target.value; pushHistory(); render(); });
+    document.getElementById("st-w").addEventListener("input", e => { const v = parseFloat(e.target.value); if (v >= 2) { obj.w = v; render(); saveToStorage(); } });
+    document.getElementById("st-h").addEventListener("input", e => { const v = parseFloat(e.target.value); if (v >= 2) { obj.h = v; render(); saveToStorage(); } });
+    document.getElementById("st-tr").addEventListener("input", e => { obj.treads = parseInt(e.target.value) || 10; render(); saveToStorage(); });
+    document.getElementById("st-dir").addEventListener("change", e => { obj.dirLabel = e.target.value; pushHistory(); render(); });
+    document.getElementById("st-rot").addEventListener("click", () => { obj.angle = ((obj.angle || 0) + 90) % 360; pushHistory(); render(); });
+    document.getElementById("btn-del").addEventListener("click", deleteSelected);
+  }
+
+  else if (type === "scope") {
+    panel.innerHTML = `
+      <div class="section">
+        <div class="section-hdr"><span style="color:#60a5fa;">Limit of Work / Scope Box</span></div>
+        <label class="layer-row" style="margin-bottom:8px;"><span class="layer-left"><input id="sc-vis" type="checkbox" ${obj.visible ? "checked" : ""} /> Show Scope Box</span></label>
+        <div class="field"><label>Scope Label</label><input id="sc-lbl" class="input mono" value="${esc(obj.label)}" /></div>
+        <div class="grid-2">
+          <div class="field"><label>Width (ft)</label><input id="sc-w" type="number" step="0.5" class="input mono" value="${obj.w.toFixed(1)}" /></div>
+          <div class="field"><label>Height (ft)</label><input id="sc-h" type="number" step="0.5" class="input mono" value="${obj.h.toFixed(1)}" /></div>
+        </div>
+      </div>
+    `;
+    document.getElementById("sc-vis").addEventListener("change", e => { obj.visible = e.target.checked; pushHistory(); render(); });
+    document.getElementById("sc-lbl").addEventListener("input", e => { obj.label = e.target.value; render(); saveToStorage(); });
+    document.getElementById("sc-w").addEventListener("input", e => { const v = parseFloat(e.target.value); if (v >= 2) { obj.w = v; render(); saveToStorage(); } });
+    document.getElementById("sc-h").addEventListener("input", e => { const v = parseFloat(e.target.value); if (v >= 2) { obj.h = v; render(); saveToStorage(); } });
+  }
+
+  else if (type === "mep") {
+    const def = MEP_CATALOG[obj.type];
+    panel.innerHTML = `
+      <div class="section">
+        <div class="section-hdr"><span style="color:#60a5fa;">${def.name}</span><span class="mono">${obj.angle || 0}°</span></div>
+        <div class="field"><label>Custom Tag (e.g. CAT6, 20A, GFI)</label><input id="s-tag" class="input mono" value="${esc(obj.tag || "")}" /></div>
+        <div class="field"><label>Scale</label><input id="s-scale" type="number" step="0.1" min="0.4" max="3" class="input mono" value="${(obj.scale || 1).toFixed(1)}" /></div>
+        <div class="grid-3" style="margin-bottom:10px;">
+          <button class="btn btn-outline btn-sm" id="s-rot-l">−90°</button>
+          <button class="btn btn-outline btn-sm" id="s-rot-r">+90°</button>
+          <button class="btn btn-outline btn-sm" id="s-flip">Flip</button>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <button class="btn btn-outline btn-full" id="btn-dup">Duplicate (Ctrl+D)</button>
+          <button class="btn btn-danger btn-full" id="btn-del">Delete Symbol (Del)</button>
+        </div>
+      </div>
+    `;
+    document.getElementById("s-tag").addEventListener("input", e => { obj.tag = e.target.value; render(); saveToStorage(); });
+    document.getElementById("s-scale").addEventListener("input", e => { const v = parseFloat(e.target.value); if (v >= 0.4 && v <= 3) { obj.scale = v; render(); saveToStorage(); } });
+    document.getElementById("s-rot-l").addEventListener("click", () => { obj.angle = ((obj.angle || 0) + 270) % 360; pushHistory(); render(); renderInspector(); });
+    document.getElementById("s-rot-r").addEventListener("click", () => { obj.angle = ((obj.angle || 0) + 90) % 360; pushHistory(); render(); renderInspector(); });
+    document.getElementById("s-flip").addEventListener("click", () => { obj.angle = ((obj.angle || 0) + 180) % 360; pushHistory(); render(); renderInspector(); });
+    document.getElementById("btn-dup").addEventListener("click", duplicateSelected);
+    document.getElementById("btn-del").addEventListener("click", deleteSelected);
+  }
+
+  else if (type === "door") {
+    panel.innerHTML = `
+      <div class="section">
+        <div class="section-hdr"><span style="color:#60a5fa;">Selected Door</span></div>
+        <div class="field"><label>Width (ft)</label><input id="d-w" type="number" step="0.05" class="input mono" value="${obj.width.toFixed(2)}" /></div>
+        <div class="grid-4" style="margin-bottom:10px;">
+          ${[2.5, 3.0, 3.5, 4.0].map(v => `<button class="btn btn-outline btn-sm mono" data-dw="${v}">${v}'</button>`).join("")}
+        </div>
+        <div class="grid-2" style="margin-bottom:8px;">
+          <button class="btn btn-outline btn-sm" id="d-swing">Flip Swing</button>
+          <button class="btn btn-outline btn-sm" id="d-hinge">Flip Hinge</button>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <button class="btn btn-outline btn-full" id="d-rot">Rotate 90°</button>
+          <button class="btn btn-outline btn-full" id="btn-dup">Duplicate (Ctrl+D)</button>
+          <button class="btn btn-danger btn-full" id="btn-del">Delete Door</button>
+        </div>
+      </div>
+    `;
+    document.getElementById("d-w").addEventListener("input", e => { const v = parseFloat(e.target.value); if (v > 0.5) { obj.width = v; render(); saveToStorage(); } });
+    panel.querySelectorAll("[data-dw]").forEach(b => b.addEventListener("click", () => { obj.width = parseFloat(b.dataset.dw); pushHistory(); render(); renderInspector(); }));
+    document.getElementById("d-swing").addEventListener("click", () => { obj.swing *= -1; pushHistory(); render(); });
+    document.getElementById("d-hinge").addEventListener("click", () => { obj.hinge *= -1; pushHistory(); render(); });
+    document.getElementById("d-rot").addEventListener("click", () => { obj.angle = (obj.angle + 90) % 360; pushHistory(); render(); });
+    document.getElementById("btn-dup").addEventListener("click", duplicateSelected);
+    document.getElementById("btn-del").addEventListener("click", deleteSelected);
+  }
+
+  else if (type === "window") {
+    panel.innerHTML = `
+      <div class="section">
+        <div class="section-hdr"><span style="color:#60a5fa;">Selected Window</span></div>
+        <div class="field"><label>Width (ft)</label><input id="win-w" type="number" step="0.25" class="input mono" value="${obj.width.toFixed(2)}" /></div>
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <button class="btn btn-outline btn-full" id="win-rot">Rotate 90°</button>
+          <button class="btn btn-outline btn-full" id="btn-dup">Duplicate (Ctrl+D)</button>
+          <button class="btn btn-danger btn-full" id="btn-del">Delete Window</button>
+        </div>
+      </div>
+    `;
+    document.getElementById("win-w").addEventListener("input", e => { const v = parseFloat(e.target.value); if (v > 0.5) { obj.width = v; render(); saveToStorage(); } });
+    document.getElementById("win-rot").addEventListener("click", () => { obj.angle = (obj.angle + 90) % 360; pushHistory(); render(); });
+    document.getElementById("btn-dup").addEventListener("click", duplicateSelected);
+    document.getElementById("btn-del").addEventListener("click", deleteSelected);
+  }
+
+  else if (type === "dim") {
+    const calc = formatDimValue(dist(obj.x1, obj.y1, obj.x2, obj.y2), ui.unitMode);
+    panel.innerHTML = `
+      <div class="section">
+        <div class="section-hdr"><span style="color:#60a5fa;">Selected Dimension</span><span class="mono">${calc}</span></div>
+        <label class="layer-row" style="margin-bottom:8px;"><span class="layer-left"><input id="dm-auto" type="checkbox" ${obj.auto ? "checked" : ""} /> Auto-Calculate</span></label>
+        <div class="field" style="${obj.auto ? "opacity:0.45; pointer-events:none;" : ""}">
+          <label>Custom Text</label><input id="dm-txt" class="input mono" value="${esc(obj.customText || calc)}" />
+        </div>
+        <div class="field"><label>Offset (ft)</label><input id="dm-off" type="number" step="0.2" class="input mono" value="${obj.offset.toFixed(2)}" /></div>
+        <button class="btn btn-danger btn-full" id="btn-del">Delete Dimension</button>
+      </div>
+    `;
+    document.getElementById("dm-auto").addEventListener("change", e => { obj.auto = e.target.checked; pushHistory(); render(); renderInspector(); });
+    document.getElementById("dm-txt").addEventListener("input", e => { obj.customText = e.target.value; render(); saveToStorage(); });
+    document.getElementById("dm-off").addEventListener("input", e => { const v = parseFloat(e.target.value); if (!isNaN(v)) { obj.offset = v; render(); saveToStorage(); } });
+    document.getElementById("btn-del").addEventListener("click", deleteSelected);
+  }
+
+  else if (type === "label") {
+    panel.innerHTML = `
+      <div class="section">
+        <div class="section-hdr"><span style="color:#60a5fa;">Selected Label</span></div>
+        <div class="field"><label>Text</label><textarea id="l-txt" rows="3" class="textarea">${esc(obj.text)}</textarea></div>
+        <div class="grid-2">
+          <div class="field"><label>Font Size</label><input id="l-fs" type="number" min="8" max="36" class="input mono" value="${obj.fontSize || 12}" /></div>
+          <div class="field" style="display:flex; align-items:flex-end;">
+            <label class="layer-row"><span class="layer-left"><input id="l-bold" type="checkbox" ${obj.bold ? "checked" : ""} /> Bold</span></label>
+          </div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <button class="btn btn-outline btn-full" id="l-rot">Rotate 90°</button>
+          <button class="btn btn-outline btn-full" id="btn-dup">Duplicate (Ctrl+D)</button>
+          <button class="btn btn-danger btn-full" id="btn-del">Delete Label</button>
+        </div>
+      </div>
+    `;
+    document.getElementById("l-txt").addEventListener("input", e => { obj.text = e.target.value; render(); saveToStorage(); });
+    document.getElementById("l-fs").addEventListener("input", e => { obj.fontSize = parseInt(e.target.value) || 12; render(); saveToStorage(); });
+    document.getElementById("l-bold").addEventListener("change", e => { obj.bold = e.target.checked; pushHistory(); render(); });
+    document.getElementById("l-rot").addEventListener("click", () => { obj.angle = ((obj.angle || 0) + 90) % 360; pushHistory(); render(); });
+    document.getElementById("btn-dup").addEventListener("click", duplicateSelected);
+    document.getElementById("btn-del").addEventListener("click", deleteSelected);
+  }
+}
+
+function deleteSelected() {
+  if (!ui.selected || ui.selected.type === "scope") return;
+  const map = { wall: "walls", door: "doors", window: "windows", stair: "stairs", mep: "mep", dim: "dims", label: "labels" };
+  const key = map[ui.selected.type];
+  data[key] = data[key].filter(o => o.id !== ui.selected.id);
+  ui.selected = null;
+  pushHistory(); render(); renderInspector();
+  showToast("Deleted");
+}
+
+function duplicateSelected() {
+  const obj = getSelectedObject();
+  if (!obj || ui.selected.type === "scope") return;
+  const map = { wall: "walls", door: "doors", window: "windows", stair: "stairs", mep: "mep", dim: "dims", label: "labels" };
+  const copy = JSON.parse(JSON.stringify(obj));
+  copy.id = uid(ui.selected.type.slice(0, 3));
+  if ("x1" in copy) { copy.x1 = round2(copy.x1 + 1); copy.y1 = round2(copy.y1 + 1); copy.x2 = round2(copy.x2 + 1); copy.y2 = round2(copy.y2 + 1); }
+  else { copy.x = round2(copy.x + 1); copy.y = round2(copy.y + 1); }
+  data[map[ui.selected.type]].push(copy);
+  ui.selected = { type: ui.selected.type, id: copy.id };
+  pushHistory(); render(); renderInspector();
+  showToast("Duplicated");
+}
+
+// ============================================================================
+// 9. POINTER & KEYBOARD INTERACTIONS
+// ============================================================================
+function setTool(t) {
+  ui.tool = t;
+  ui.drawWallStart = null;
+  ui.drawDimState = null;
+  ui.kbdBuffer = "";
+  updateKbdHud();
+
+  document.querySelectorAll("[data-tool]").forEach(b => b.classList.toggle("active", b.dataset.tool === t));
+  if (t !== "symbol") {
+    ui.activeSymbolType = null;
+    document.querySelectorAll(".sym-btn").forEach(b => b.classList.remove("active"));
+  }
+  document.getElementById("wall-type-bar").classList.toggle("visible", t === "wall");
+  document.getElementById("stair-type-bar").classList.toggle("visible", t === "stair");
+
+  if (t === "scope") {
+    ui.selected = { type: "scope", id: "scope" };
+    switchRightTab("props");
+    renderInspector();
+  }
+
+  svg.classList.remove("cursor-select", "cursor-draw", "cursor-pan");
+  if (t === "select" || t === "scope") svg.classList.add("cursor-select");
+  else if (t === "pan") svg.classList.add("cursor-pan");
+  else svg.classList.add("cursor-draw");
+
+  const info = {
+    select: ["Select / Edit", "Click any item to edit • Drag handles to resize • Space+Drag to pan • Del delete"],
+    wall:   ["Draw Wall", "Click start & end • Type exact decimal length + Enter • Right-click/Esc to finish"],
+    door:   ["Place Door", "Hover any wall to snap a 3'-0\" door • Click to place"],
+    window: ["Place Window", "Hover any wall to snap a 4'-0\" window • Click to place"],
+    stair:  ["Place Stairs", "Click to place stairway • Press R to rotate • Drag corner handle to resize"],
+    dim:    ["Add Dimension", "Click point A → Click point B → Click offset position"],
+    label:  ["Add Label", "Click anywhere to place a text label"],
+    scope:  ["Edit Limit of Work Box", "Drag the red dashed scope box or its corner handles to adjust Permit Scope"],
+    pan:    ["Pan View", "Drag to pan • Mouse wheel to zoom"],
+    symbol: [`Place ${ui.activeSymbolType ? MEP_CATALOG[ui.activeSymbolType].name : "Symbol"}`, "Click to place • Press R to rotate 90° (Shift+R for 45°) • Esc to finish"]
+  };
+  document.getElementById("status-tool").textContent = "Tool: " + info[t][0];
+  document.getElementById("status-hint").textContent = info[t][1];
+  render();
+  renderPreview();
+}
+
+function switchRightTab(tab) {
+  document.querySelectorAll("[data-rtab]").forEach(t => t.classList.toggle("active", t.dataset.rtab === tab));
+  document.getElementById("rtab-props").style.display = tab === "props" ? "block" : "none";
+  document.getElementById("rtab-sheet").style.display = tab === "sheet" ? "block" : "none";
+}
+
+function updateKbdHud() {
+  const hud = document.getElementById("kbd-hud");
+  const show = ui.tool === "wall" && ui.drawWallStart && ui.kbdBuffer.length > 0;
+  hud.classList.toggle("visible", show);
+  if (show) document.getElementById("kbd-hud-val").textContent = ui.kbdBuffer;
+}
+
+svg.addEventListener("pointerdown", (e) => {
+  if (e.button === 1 || ui.isSpaceDown || ui.tool === "pan") {
+    e.preventDefault();
+    ui.drag = { mode: "pan", sx: e.clientX, sy: e.clientY, vx: ui.vb.x, vy: ui.vb.y };
+    svg.classList.add("cursor-panning");
+    svg.setPointerCapture(e.pointerId);
+    return;
+  }
+  if (e.button === 2) {
+    ui.drawWallStart = null; ui.drawDimState = null; ui.kbdBuffer = "";
+    updateKbdHud(); renderPreview();
+    return;
+  }
+
+  const rawW = screenToWorld(e.clientX, e.clientY);
+
+  if (ui.tool === "select" || ui.tool === "scope") {
+    const hKey = e.target.getAttribute("data-handle");
+    if (hKey && ui.selected) {
+      ui.drag = { mode: "handle", handle: hKey, startW: rawW, orig: JSON.parse(JSON.stringify(getSelectedObject())) };
+      svg.setPointerCapture(e.pointerId);
+      return;
+    }
+    const selEl = e.target.closest(".cad-selectable");
+    if (selEl) {
+      ui.selected = { type: selEl.getAttribute("data-type"), id: selEl.getAttribute("data-id") };
+      ui.drag = { mode: "move", startW: rawW, orig: JSON.parse(JSON.stringify(getSelectedObject())) };
+      svg.setPointerCapture(e.pointerId);
+      switchRightTab("props");
+      render(); renderInspector();
+      return;
+    }
+    ui.selected = null;
+    render(); renderInspector();
+  }
+
+  else if (ui.tool === "wall") {
+    const pt = snapPoint(rawW.x, rawW.y);
+    if (!ui.drawWallStart) {
+      ui.drawWallStart = pt; ui.kbdBuffer = ""; updateKbdHud();
+    } else {
+      const endPt = applyOrtho(ui.drawWallStart.x, ui.drawWallStart.y, pt.x, pt.y, ui.ortho || e.shiftKey);
+      if (dist(ui.drawWallStart.x, ui.drawWallStart.y, endPt.x, endPt.y) > 0.1) {
+        data.walls.push({
+          id: uid("w"),
+          x1: ui.drawWallStart.x, y1: ui.drawWallStart.y, x2: endPt.x, y2: endPt.y,
+          thickness: 4.5, style: "hatch", wallType: ui.activeWallType,
+          callout: ui.activeWallType === "half_glass" ? "HALF WALL / UPPER GLASS" : (ui.activeWallType === "half" ? '42" HALF WALL' : "")
+        });
+        ui.drawWallStart = { x: endPt.x, y: endPt.y };
+        ui.kbdBuffer = ""; updateKbdHud();
+        pushHistory(); render();
+      }
+    }
+    renderPreview();
+  }
+
+  else if (ui.tool === "door") {
+    const hit = findNearestWallPoint(rawW.x, rawW.y, 1.8);
+    const d = { id: uid("d"), x: hit ? hit.x : round2(rawW.x), y: hit ? hit.y : round2(rawW.y), width: 3, angle: hit ? hit.angle : 0, swing: 1, hinge: 1, type: "single" };
+    data.doors.push(d);
+    ui.selected = { type: "door", id: d.id };
+    pushHistory(); setTool("select"); switchRightTab("props"); renderInspector();
+  }
+
+  else if (ui.tool === "window") {
+    const hit = findNearestWallPoint(rawW.x, rawW.y, 1.8);
+    const w = { id: uid("win"), x: hit ? hit.x : round2(rawW.x), y: hit ? hit.y : round2(rawW.y), width: 4, angle: hit ? hit.angle : 0 };
+    data.windows.push(w);
+    ui.selected = { type: "window", id: w.id };
+    pushHistory(); setTool("select"); switchRightTab("props"); renderInspector();
+  }
+
+  else if (ui.tool === "stair") {
+    const pt = snapPoint(rawW.x, rawW.y);
+    const st = {
+      id: uid("st"), x: pt.x, y: pt.y,
+      w: ui.activeStairPreset === "uturn" ? 10 : 8,
+      h: ui.activeStairPreset === "uturn" ? 7 : 4,
+      angle: ui.placeAngle, preset: ui.activeStairPreset, treads: 10, dirLabel: "DN"
+    };
+    data.stairs.push(st);
+    ui.selected = { type: "stair", id: st.id };
+    pushHistory(); setTool("select"); switchRightTab("props"); renderInspector();
+  }
+
+  else if (ui.tool === "symbol" && ui.activeSymbolType) {
+    const def = MEP_CATALOG[ui.activeSymbolType];
+    let px = rawW.x, py = rawW.y, ang = ui.placeAngle;
+    if (def.wallSnap) {
+      const hit = findNearestWallPoint(px, py, 1.2);
+      if (hit) { px = hit.x; py = hit.y; ang = (hit.orientAngle + ui.placeAngle) % 360; }
+      else { const sp = snapPoint(px, py); px = sp.x; py = sp.y; }
+    } else {
+      const sp = snapPoint(px, py); px = sp.x; py = sp.y;
+    }
+    data.mep.push({ id: uid("mep"), type: ui.activeSymbolType, x: px, y: py, angle: ang, scale: 1, tag: def.defaultTag });
+    pushHistory(); render();
+    showToast(`Placed ${def.name}`);
+  }
+
+  else if (ui.tool === "dim") {
+    const pt = snapPoint(rawW.x, rawW.y);
+    if (!ui.drawDimState) {
+      ui.drawDimState = { step: 1, x1: pt.x, y1: pt.y };
+    } else if (ui.drawDimState.step === 1) {
+      if (dist(ui.drawDimState.x1, ui.drawDimState.y1, pt.x, pt.y) > 0.1) {
+        ui.drawDimState.x2 = pt.x; ui.drawDimState.y2 = pt.y; ui.drawDimState.step = 2;
+      }
+    } else {
+      const ds = ui.drawDimState;
+      const dx = ds.x2 - ds.x1, dy = ds.y2 - ds.y1, len = Math.hypot(dx, dy) || 1;
+      const off = round2((rawW.x - ds.x1) * (-dy / len) + (rawW.y - ds.y1) * (dx / len));
+      const dm = { id: uid("dim"), x1: ds.x1, y1: ds.y1, x2: ds.x2, y2: ds.y2, offset: off || -2.2, auto: true, customText: "" };
+      data.dims.push(dm);
+      ui.drawDimState = null;
+      ui.selected = { type: "dim", id: dm.id };
+      pushHistory(); setTool("select"); switchRightTab("props"); renderInspector();
+    }
+    renderPreview();
+  }
+
+  else if (ui.tool === "label") {
+    const lbl = { id: uid("lbl"), x: round2(rawW.x), y: round2(rawW.y), text: "NEW LABEL", fontSize: 12, bold: true, angle: 0 };
+    data.labels.push(lbl);
+    ui.selected = { type: "label", id: lbl.id };
+    pushHistory(); setTool("select"); switchRightTab("props"); renderInspector();
+  }
+});
+
+svg.addEventListener("pointermove", (e) => {
+  const rawW = screenToWorld(e.clientX, e.clientY);
+  document.getElementById("status-coords").textContent = `X: ${rawW.x.toFixed(2)} ft, Y: ${rawW.y.toFixed(2)} ft`;
+
+  if (ui.drag) {
+    if (ui.drag.mode === "pan") {
+      const r = svg.getBoundingClientRect();
+      ui.vb.x = ui.drag.vx - (e.clientX - ui.drag.sx) * (ui.vb.w / r.width);
+      ui.vb.y = ui.drag.vy - (e.clientY - ui.drag.sy) * (ui.vb.h / r.height);
+      updateViewBox();
+      return;
+    }
+
+    const obj = getSelectedObject();
+    if (!obj) return;
+
+    if (ui.drag.mode === "handle") {
+      const pt = snapPoint(rawW.x, rawW.y, ui.selected.type === "wall" ? obj.id : null);
+      if (ui.selected.type === "wall") {
+        if (ui.drag.handle === "p1") {
+          const p = applyOrtho(obj.x2, obj.y2, pt.x, pt.y, e.shiftKey);
+          obj.x1 = p.x; obj.y1 = p.y;
+        } else {
+          const p = applyOrtho(obj.x1, obj.y1, pt.x, pt.y, e.shiftKey);
+          obj.x2 = p.x; obj.y2 = p.y;
+        }
+      } else if (ui.selected.type === "dim") {
+        if (ui.drag.handle === "p1") { obj.x1 = pt.x; obj.y1 = pt.y; }
+        else { obj.x2 = pt.x; obj.y2 = pt.y; }
+      } else if (ui.selected.type === "stair") {
+        obj.w = Math.max(2, round2(pt.x - obj.x));
+        obj.h = Math.max(2, round2(pt.y - obj.y));
+      } else if (ui.selected.type === "scope") {
+        if (ui.drag.handle === "nw") {
+          const rEdge = ui.drag.orig.x + ui.drag.orig.w, bEdge = ui.drag.orig.y + ui.drag.orig.h;
+          obj.x = Math.min(rEdge - 2, pt.x); obj.y = Math.min(bEdge - 2, pt.y);
+          obj.w = round2(rEdge - obj.x); obj.h = round2(bEdge - obj.y);
+        } else {
+          obj.w = Math.max(2, round2(pt.x - obj.x));
+          obj.h = Math.max(2, round2(pt.y - obj.y));
+        }
+      } else if (ui.selected.type === "door" || ui.selected.type === "window") {
+        const hit = findNearestWallPoint(rawW.x, rawW.y, 1.5);
+        if (hit) { obj.x = hit.x; obj.y = hit.y; obj.angle = hit.angle; }
+        else { obj.x = pt.x; obj.y = pt.y; }
+      } else if (ui.selected.type === "mep") {
+        const def = MEP_CATALOG[obj.type];
+        const hit = def.wallSnap ? findNearestWallPoint(rawW.x, rawW.y, 1.2) : null;
+        if (hit) { obj.x = hit.x; obj.y = hit.y; obj.angle = hit.orientAngle; }
+        else { obj.x = pt.x; obj.y = pt.y; }
+      }
+      render(); renderInspector();
+      return;
+    }
+
+    if (ui.drag.mode === "move") {
+      const dx = rawW.x - ui.drag.startW.x, dy = rawW.y - ui.drag.startW.y;
+      const o = ui.drag.orig;
+      if (ui.selected.type === "wall") {
+        const inc = (ui.snapGrid && ui.gridInc > 0) ? ui.gridInc : 0.01;
+        const sdx = Math.round(dx / inc) * inc, sdy = Math.round(dy / inc) * inc;
+        obj.x1 = round2(o.x1 + sdx); obj.y1 = round2(o.y1 + sdy);
+        obj.x2 = round2(o.x2 + sdx); obj.y2 = round2(o.y2 + sdy);
+      } else if (ui.selected.type === "door" || ui.selected.type === "window") {
+        const hit = findNearestWallPoint(rawW.x, rawW.y, 1.5);
+        if (hit) { obj.x = hit.x; obj.y = hit.y; obj.angle = hit.angle; }
+        else { obj.x = round2(o.x + dx); obj.y = round2(o.y + dy); }
+      } else if (ui.selected.type === "mep") {
+        const def = MEP_CATALOG[obj.type];
+        const hit = def.wallSnap ? findNearestWallPoint(rawW.x, rawW.y, 1.2) : null;
+        if (hit) { obj.x = hit.x; obj.y = hit.y; obj.angle = hit.orientAngle; }
+        else { const sp = snapPoint(o.x + dx, o.y + dy); obj.x = sp.x; obj.y = sp.y; }
+      } else if (ui.selected.type === "dim") {
+        const ddx = o.x2 - o.x1, ddy = o.y2 - o.y1, len = Math.hypot(ddx, ddy) || 1;
+        obj.offset = round2((rawW.x - o.x1) * (-ddy / len) + (rawW.y - o.y1) * (ddx / len));
+      } else {
+        obj.x = round2(o.x + dx); obj.y = round2(o.y + dy);
+      }
+      render();
+      return;
+    }
+  }
+
+  let pt = snapPoint(rawW.x, rawW.y);
+  if (ui.tool === "wall" && ui.drawWallStart) {
+    pt = applyOrtho(ui.drawWallStart.x, ui.drawWallStart.y, pt.x, pt.y, ui.ortho || e.shiftKey);
+  }
+  ui.mouseWorld = pt;
+  renderSnapIndicator();
+  renderPreview();
+});
+
+svg.addEventListener("pointerup", () => {
+  if (!ui.drag) return;
+  const m = ui.drag.mode;
+  ui.drag = null;
+  svg.classList.remove("cursor-panning");
+  if (m === "handle" || m === "move") { pushHistory(); renderInspector(); }
+});
+
+svg.addEventListener("contextmenu", e => e.preventDefault());
+
+svg.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 0.88 : 1.14;
+  const nw = Math.max(250, Math.min(4500, ui.vb.w * factor));
+  const nh = ui.vb.h * (nw / ui.vb.w);
+  const pt = screenToSvg(e.clientX, e.clientY);
+  ui.vb.x = pt.x - ((pt.x - ui.vb.x) / ui.vb.w) * nw;
+  ui.vb.y = pt.y - ((pt.y - ui.vb.y) / ui.vb.h) * nh;
+  ui.vb.w = nw; ui.vb.h = nh;
+  updateViewBox();
+}, { passive: false });
+
+window.addEventListener("keydown", (e) => {
+  const tag = document.activeElement.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+  if (ui.tool === "wall" && ui.drawWallStart) {
+    if (/^[0-9.]$/.test(e.key)) { ui.kbdBuffer += e.key; updateKbdHud(); return; }
+    if (e.key === "Backspace" && ui.kbdBuffer.length > 0) { ui.kbdBuffer = ui.kbdBuffer.slice(0, -1); updateKbdHud(); return; }
+    if (e.key === "Enter" && ui.kbdBuffer.length > 0) {
+      const exactLen = parseFloat(ui.kbdBuffer);
+      if (exactLen > 0.05) {
+        const s = ui.drawWallStart;
+        const ang = Math.atan2(ui.mouseWorld.y - s.y, ui.mouseWorld.x - s.x);
+        const ex = round2(s.x + Math.cos(ang) * exactLen), ey = round2(s.y + Math.sin(ang) * exactLen);
+        data.walls.push({
+          id: uid("w"), x1: s.x, y1: s.y, x2: ex, y2: ey,
+          thickness: 4.5, style: "hatch", wallType: ui.activeWallType,
+          callout: ui.activeWallType === "half_glass" ? "HALF WALL / UPPER GLASS" : (ui.activeWallType === "half" ? '42" HALF WALL' : "")
+        });
+        ui.drawWallStart = { x: ex, y: ey };
+        ui.kbdBuffer = ""; updateKbdHud();
+        pushHistory(); render(); renderPreview();
+      }
+      return;
+    }
+  }
+
+  if (e.key === "Escape") { ui.drawWallStart = null; ui.drawDimState = null; ui.kbdBuffer = ""; updateKbdHud(); setTool("select"); return; }
+  if (e.code === "Space") { ui.isSpaceDown = true; svg.classList.add("cursor-pan"); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") { e.preventDefault(); duplicateSelected(); return; }
+  if (e.key === "Delete" || e.key === "Backspace") { deleteSelected(); return; }
+
+  const k = e.key.toLowerCase();
+  if (k === "r") {
+    const step = e.shiftKey ? 45 : 90;
+    if (ui.tool === "symbol" || ui.tool === "stair") { ui.placeAngle = (ui.placeAngle + step) % 360; renderPreview(); }
+    else if (ui.selected && ["mep", "door", "window", "stair", "label"].includes(ui.selected.type)) {
+      const obj = getSelectedObject();
+      obj.angle = ((obj.angle || 0) + step) % 360;
+      pushHistory(); render(); renderInspector();
+    }
+    return;
+  }
+  if (k === "v") setTool("select");
+  else if (k === "w") setTool("wall");
+  else if (k === "d") setTool("door");
+  else if (k === "n") setTool("window");
+  else if (k === "s") setTool("stair");
+  else if (k === "m") setTool("dim");
+  else if (k === "t") setTool("label");
+  else if (k === "h") setTool("pan");
+});
+
+window.addEventListener("keyup", (e) => {
+  if (e.code === "Space") { ui.isSpaceDown = false; if (ui.tool !== "pan") svg.classList.remove("cursor-pan"); }
+});
+
+// ============================================================================
+// 10. EXPORTS (PRINT/PDF, AUTOCAD R12 .DXF IN INCHES, SVG, 3000px PNG, JSON)
+// ============================================================================
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => t.classList.remove("show"), 2800);
+}
+
+function getCleanExportSVG() {
+  ui.exporting = true;
+  render();
+  const { sw, sh } = getSheetLayout();
+  const clone = svg.cloneNode(true);
+  clone.setAttribute("viewBox", `0 0 ${sw} ${sh}`);
+  clone.setAttribute("width", sw);
+  clone.setAttribute("height", sh);
+  ["layer-handles", "layer-preview", "layer-snap"].forEach(id => {
+    const n = clone.querySelector("#" + id);
+    if (n) n.remove();
+  });
+  let str = new XMLSerializer().serializeToString(clone);
+  if (!str.includes('xmlns="http://www.w3.org/2000/svg"')) {
+    str = str.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
+  }
+  ui.exporting = false;
+  render();
+  return { str, sw, sh };
+}
+
+// AutoCAD R12 Layered DXF Generator (Units: Inches, Y-Up Architectural Coords)
+function generateDXF() {
+  const lines = [
+    "0", "SECTION", "2", "HEADER",
+    "9", "$INSUNITS", "70", "1", // 1 = Inches
+    "0", "ENDSEC",
+    "0", "SECTION", "2", "ENTITIES"
+  ];
+  const dxfLine = (layer, x1, y1, x2, y2) => {
+    lines.push("0", "LINE", "8", layer,
+      "10", (x1 * 12).toFixed(3), "20", (-y1 * 12).toFixed(3),
+      "11", (x2 * 12).toFixed(3), "21", (-y2 * 12).toFixed(3));
+  };
+  const dxfCircle = (layer, cx, cy, r) => {
+    lines.push("0", "CIRCLE", "8", layer,
+      "10", (cx * 12).toFixed(3), "20", (-cy * 12).toFixed(3), "40", (r * 12).toFixed(3));
+  };
+  const dxfText = (layer, x, y, h, txt) => {
+    lines.push("0", "TEXT", "8", layer,
+      "10", (x * 12).toFixed(3), "20", (-y * 12).toFixed(3),
+      "40", (h * 12).toFixed(2), "1", txt);
+  };
+
+  for (const w of data.walls) {
+    const layer = w.wallType === "half_glass" ? "WALLS_HALF_GLASS" : "WALLS";
+    dxfLine(layer, w.x1, w.y1, w.x2, w.y2);
+  }
+  for (const d of data.doors) {
+    const rad = (d.angle * Math.PI) / 180;
+    const dx = Math.cos(rad) * (d.width / 2), dy = Math.sin(rad) * (d.width / 2);
+    dxfLine("DOORS", d.x - dx, d.y - dy, d.x + dx, d.y + dy);
+    dxfCircle("DOORS", d.x, d.y, d.width * 0.15);
+  }
+  for (const win of data.windows) {
+    const rad = (win.angle * Math.PI) / 180;
+    const dx = Math.cos(rad) * (win.width / 2), dy = Math.sin(rad) * (win.width / 2);
+    dxfLine("WINDOWS", win.x - dx, win.y - dy, win.x + dx, win.y + dy);
+  }
+  for (const st of data.stairs) {
+    dxfLine("STAIRS", st.x, st.y, st.x + st.w, st.y);
+    dxfLine("STAIRS", st.x + st.w, st.y, st.x + st.w, st.y + st.h);
+    dxfLine("STAIRS", st.x + st.w, st.y + st.h, st.x, st.y + st.h);
+    dxfLine("STAIRS", st.x, st.y + st.h, st.x, st.y);
+  }
+  for (const s of data.mep) {
+    dxfCircle("MEP", s.x, s.y, 0.4);
+    dxfText("MEP", s.x + 0.5, s.y, 0.45, MEP_CATALOG[s.type]?.name || s.type);
+  }
+  for (const dm of data.dims) {
+    dxfLine("DIMS", dm.x1, dm.y1, dm.x2, dm.y2);
+    const mx = (dm.x1 + dm.x2) / 2, my = (dm.y1 + dm.y2) / 2;
+    dxfText("DIMS", mx, my, 0.5, formatDimValue(dist(dm.x1, dm.y1, dm.x2, dm.y2), ui.unitMode));
+  }
+  for (const l of data.labels) {
+    dxfText("LABELS", l.x, l.y, 0.65, (l.text || "").replace(/\n/g, " "));
+  }
+  if (data.scopeBox && data.scopeBox.visible) {
+    const s = data.scopeBox;
+    dxfLine("SCOPE", s.x, s.y, s.x + s.w, s.y);
+    dxfLine("SCOPE", s.x + s.w, s.y, s.x + s.w, s.y + s.h);
+    dxfLine("SCOPE", s.x + s.w, s.y + s.h, s.x, s.y + s.h);
+    dxfLine("SCOPE", s.x, s.y + s.h, s.x, s.y);
+  }
+
+  lines.push("0", "ENDSEC", "0", "EOF");
+  return lines.join("\r\n");
+}
+
+// ============================================================================
+// 11. EVENT BINDINGS & BOOT
+// ============================================================================
+document.querySelectorAll("[data-tool]").forEach(b => b.addEventListener("click", () => setTool(b.dataset.tool)));
+document.querySelectorAll("[data-wtype]").forEach(b => b.addEventListener("click", () => {
+  ui.activeWallType = b.dataset.wtype;
+  document.querySelectorAll("[data-wtype]").forEach(x => x.classList.toggle("active", x === b));
+}));
+document.querySelectorAll("[data-stype], [data-stair-preset]").forEach(b => b.addEventListener("click", () => {
+  ui.activeStairPreset = b.dataset.stype || b.dataset.stairPreset;
+  document.querySelectorAll("[data-stype]").forEach(x => x.classList.toggle("active", x.dataset.stype === ui.activeStairPreset));
+  setTool("stair");
+}));
+
+document.querySelectorAll("[data-ltab]").forEach(tab => tab.addEventListener("click", () => {
+  const target = tab.dataset.ltab;
+  document.querySelectorAll("[data-ltab]").forEach(t => t.classList.toggle("active", t === tab));
+  document.getElementById("ltab-mep").style.display = target === "mep" ? "block" : "none";
+  document.getElementById("ltab-layers").style.display = target === "layers" ? "block" : "none";
+}));
+document.querySelectorAll("[data-rtab]").forEach(tab => tab.addEventListener("click", () => switchRightTab(tab.dataset.rtab)));
+
+document.getElementById("btn-mob-left").addEventListener("click", () => document.getElementById("sidebar-left").classList.toggle("open"));
+document.getElementById("btn-mob-right").addEventListener("click", () => document.getElementById("sidebar-right").classList.toggle("open"));
+
+document.getElementById("btn-undo").addEventListener("click", undo);
+document.getElementById("btn-redo").addEventListener("click", redo);
+document.getElementById("btn-zoom-in").addEventListener("click", () => {
+  const nw = Math.max(250, ui.vb.w * 0.84), nh = ui.vb.h * (nw / ui.vb.w);
+  ui.vb.x += (ui.vb.w - nw) / 2; ui.vb.y += (ui.vb.h - nh) / 2;
+  ui.vb.w = nw; ui.vb.h = nh; updateViewBox();
+});
+document.getElementById("btn-zoom-out").addEventListener("click", () => {
+  const nw = Math.min(4500, ui.vb.w * 1.18), nh = ui.vb.h * (nw / ui.vb.w);
+  ui.vb.x += (ui.vb.w - nw) / 2; ui.vb.y += (ui.vb.h - nh) / 2;
+  ui.vb.w = nw; ui.vb.h = nh; updateViewBox();
+});
+document.getElementById("btn-zoom-fit").addEventListener("click", () => { render(); fitSheetToView(); });
+
+document.getElementById("btn-unit-mode").addEventListener("click", (e) => {
+  ui.unitMode = ui.unitMode === "ftin" ? "dec" : "ftin";
+  e.currentTarget.textContent = ui.unitMode === "ftin" ? "FT-IN" : "DEC FT";
+  render();
+  renderSheetPanel();
+  showToast(ui.unitMode === "ftin" ? "Units: Architectural Feet-Inches" : "Units: Decimal Feet");
+});
+
+document.getElementById("btn-permit-mode").addEventListener("click", (e) => {
+  ui.permitMode = !ui.permitMode;
+  e.currentTarget.textContent = ui.permitMode ? "Permit (B&W)" : "Drafting";
+  e.currentTarget.classList.toggle("btn-permit", ui.permitMode);
+  render();
+  showToast(ui.permitMode ? "Permit Mode: B&W + N.I.C. Ghosting" : "Drafting Mode: Color");
+});
+
+document.getElementById("tog-grid-snap").addEventListener("click", e => { ui.snapGrid = !ui.snapGrid; e.currentTarget.classList.toggle("active", ui.snapGrid); });
+document.getElementById("tog-end-snap").addEventListener("click", e => { ui.snapEndpoint = !ui.snapEndpoint; e.currentTarget.classList.toggle("active", ui.snapEndpoint); });
+document.getElementById("tog-ortho").addEventListener("click", e => { ui.ortho = !ui.ortho; e.currentTarget.classList.toggle("active", ui.ortho); });
+document.getElementById("tog-wall-snap").addEventListener("click", e => { ui.snapWall = !ui.snapWall; e.currentTarget.classList.toggle("active", ui.snapWall); });
+document.getElementById("sel-grid-inc").addEventListener("change", e => { ui.gridInc = parseFloat(e.target.value); });
+
+function exportBaseName() {
+  const clean = value => String(value).replace(/[^\p{L}\p{N}.-]+/gu, "_").replace(/^[_.]+|[_.]+$/g, "");
+  return [clean(data.meta.title) || "Floor_Plan", clean(data.meta.sheetNo)].filter(Boolean).join("_");
+}
+
+// Print / Save PDF
+document.getElementById("btn-print").addEventListener("click", () => {
+  const prevVb = { ...ui.vb };
+  const { sw, sh } = getSheetLayout();
+  ui.exporting = true;
+  render();
+  ui.vb = { x: 0, y: 0, w: sw, h: sh };
+  updateViewBox();
+  window.print();
+  ui.exporting = false;
+  ui.vb = prevVb;
+  render();
+  updateViewBox();
+});
+
+// Export AutoCAD R12 .DXF
+document.getElementById("btn-export-dxf").addEventListener("click", () => {
+  const dxf = generateDXF();
+  const blob = new Blob([dxf], { type: "application/dxf" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = `${exportBaseName()}.dxf`; a.click();
+  URL.revokeObjectURL(url);
+  showToast("Exported AutoCAD R12 .DXF (Inches)");
+});
+
+// Export SVG
+document.getElementById("btn-export-svg").addEventListener("click", () => {
+  const { str } = getCleanExportSVG();
+  const blob = new Blob(['<?xml version="1.0" standalone="no"?>\r\n' + str], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = `${exportBaseName()}.svg`; a.click();
+  URL.revokeObjectURL(url);
+  showToast("Exported clean vector SVG");
+});
+
+// Export 3000px PNG
+document.getElementById("btn-export-png").addEventListener("click", () => {
+  const { str, sw, sh } = getCleanExportSVG();
+  const blob = new Blob([str], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement("canvas");
+    c.width = 3000;
+    c.height = Math.round(3000 * (sh / sw));
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    const a = document.createElement("a");
+    a.href = c.toDataURL("image/png");
+    a.download = `${exportBaseName()}_3000px.png`;
+    a.click();
+    showToast("Exported 3000px PNG");
+  };
+  img.src = url;
+});
+
+// Save Timestamped JSON
+document.getElementById("btn-save-json").addEventListener("click", () => {
+  const stamp = new Date().toISOString().slice(0, 10);
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = `${exportBaseName()}_${stamp}.json`; a.click();
+  URL.revokeObjectURL(url);
+  showToast(`Saved ${exportBaseName()}_${stamp}.json`);
+});
+
+function openPlan(plan) {
+  // Capture edits made directly in the inspector before switching plans.
+  pushHistory();
+  data = plan;
+  pushHistory();
+  refreshPlanView();
+}
+
+function refreshPlanView() {
+  ui.selected = null;
+  ui.drag = null;
+  ui.snapIndicator = null;
+  setTool("select");
+  fitSheetToView();
+  renderInspector();
+}
+
+// Backward-Compatible Load JSON
+document.getElementById("btn-load-json").addEventListener("click", () => document.getElementById("file-load-json").click());
+document.getElementById("file-load-json").addEventListener("change", e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    try {
+      const project = JSON.parse(ev.target.result);
+      if (!project || typeof project !== "object" || Array.isArray(project)) throw new Error("Invalid project");
+      openPlan(normalizeState(project));
+      showToast(`Imported ${data.walls.length} walls, ${data.doors.length} doors, ${data.mep.length} MEP`);
+    } catch (err) {
+      showToast("Invalid JSON file");
+    }
+  };
+  r.readAsText(f);
+  e.target.value = "";
+});
+
+function closePlan() {
+  if (!confirm("Close this plan and start a blank one?\n\nThis clears the browser autosave and undo history. Saved JSON files will stay on disk. To keep your latest changes, choose Cancel and use Save JSON first.")) return;
+  data = createInitialState();
+  history = [JSON.stringify(data)];
+  historyIdx = 0;
+  updateUndoButtons();
+  refreshPlanView();
+  const status = document.getElementById("status-saved");
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+    status.textContent = "Blank plan";
+    showToast("Plan closed. Ready to draw.");
+  } catch {
+    status.textContent = "Autosave unavailable";
+    showToast("Could not clear browser storage. The previous plan may reopen.");
+  }
+}
+
+document.getElementById("btn-close-plan").addEventListener("click", closePlan);
+document.getElementById("btn-new-plan").addEventListener("click", closePlan);
+
+// Boot
+buildMepPalette();
+buildLayerManager();
+updateUndoButtons();
+updateDynamicPageCSS();
+render();
+fitSheetToView();
+renderInspector();
+</script>
+</body>
+</html>

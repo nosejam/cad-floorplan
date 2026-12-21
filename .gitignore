@@ -1,0 +1,6 @@
+# Keep building plans and drawing exports local.
+*.[jJ][sS][oO][nN]
+*.pdf
+*.dxf
+*.svg
+*.png
