@@ -2,7 +2,7 @@
 
 [Open Floor Plan CAD](https://nosejam.github.io/cad-floorplan/)
 
-Draw dimensioned floor plans, prepare sheets for permit submissions, and record building systems such as outlets, plumbing fixtures, and HVAC equipment. The editor runs entirely in your browser. It needs no account, server, or installation.
+Draw dimensioned floor plans, prepare sheets for permit submissions, and record building systems such as outlets, plumbing fixtures, and HVAC equipment. The editor runs entirely in your browser. Local editing needs no account, server, or installation.
 
 ## Start a drawing
 
@@ -11,6 +11,16 @@ Draw dimensioned floor plans, prepare sheets for permit submissions, and record 
 3. Add doors, windows, stairs, dimensions, and room labels. Use **Select** (`V`) to edit an object's properties in the **Selection** panel.
 4. Open **Layers & Snap** to adjust the grid, snapping, and visible layers.
 5. Choose **Save JSON** to download an editable copy. Keep a separate file for each building or floor.
+
+## Choose where to load or save JSON
+
+Click **Load JSON** or **Save JSON** and choose a location.
+
+- **This device** opens a local file or downloads a dated JSON copy.
+- **Google Drive** offers a link to My Drive. To load a plan, download it in Drive, return to the editor, and click **Choose downloaded JSON**. To save, click **Download JSON copy**, open Drive, and drag the downloaded file into the desired folder.
+- **Synced folder** is available under **Google Drive** if you use Google Drive for desktop. Choose your Google Drive folder in the system file window. If the browser does not support choosing a save location, move the download into the synced folder yourself.
+
+Signing in to Chrome alone does not grant the editor access to your Drive. The browser-only transfer requires the manual download or upload step unless the site owner has configured **Continue with Google**. Browser autosave stays local in all cases.
 
 ## Record an outlet's circuit
 
@@ -43,3 +53,15 @@ The editor reads JSON locally and does not upload your plans to GitHub. Keep bui
 Download [floorplan_cad.html](https://github.com/nosejam/cad-floorplan/raw/refs/heads/main/floorplan_cad.html) and open it in a browser. All editor code and styles are in that file.
 
 GitHub Pages publishes the repository root from `main`. The site's `index.html` opens `floorplan_cad.html` so the hosted and offline versions use the same code. Push updates to `main` to redeploy.
+
+## Optional direct Google Drive integration for site owners
+
+Configure this once per deployment to let users choose their own Google account and open files with Google Picker. No backend or client secret is needed.
+
+1. In one [Google Cloud project](https://console.cloud.google.com/), enable Google Drive API and Google Picker API. Configure the OAuth audience and consent screen for the `https://www.googleapis.com/auth/drive.file` scope. Add test users if the app is in testing.
+2. Create a **Web application** OAuth client. Add the editor's origin to **Authorized JavaScript origins**, e.g. `https://nosejam.github.io` without the repository path. For local testing, add the exact localhost origin and port.
+3. Create a browser API key restricted to Google Picker API and the hosting site's HTTP referrers (e.g. `https://nosejam.github.io/*`). Follow the [Google Picker setup guide](https://developers.google.com/workspace/drive/picker/guides/sample).
+4. In `floorplan_cad.html`, set the three public values in `const DRIVE`. Use the web client ID for `clientId`, the numeric project number as a string for `appId`, and the restricted browser key for `apiKey`. Never put a client secret, access token, or service account key in this repository.
+5. Serve the editor over HTTPS or localhost. Under **Google Drive**, click **Continue with Google** and allow the pop-up. Test a new save and open the resulting JSON file with Picker.
+
+Direct saves create a new copy in My Drive each time. Files with identical names can coexist. Only the requested transfer uses the temporary access token. The editor does not store it in project files or browser storage. Direct sign-in is disabled for local `file://` copies.
