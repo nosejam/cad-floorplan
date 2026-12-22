@@ -17,10 +17,11 @@ Draw dimensioned floor plans, prepare sheets for permit submissions, and record 
 Click **Load JSON** or **Save JSON** and choose a location.
 
 - **This device** opens a local file or downloads a dated JSON copy.
-- **Google Drive** offers a link to My Drive. To load a plan, download it in Drive, return to the editor, and click **Choose downloaded JSON**. To save, click **Download JSON copy**, open Drive, and drag the downloaded file into the desired folder.
+- **Google Drive** on the hosted editor lets you choose **Continue with Google**. Select your Google account and grant access when prompted. Loading opens Google Picker. Saving creates a new JSON copy in My Drive, even if another file has the same name. While the app is in testing, use an account on its test-user list.
+- **Manual transfers** are available in the offline editor or when sign-in is unavailable. To load a plan, download it in Drive, return to the editor, and click **Choose downloaded JSON**. To save, click **Download JSON copy**, open Drive, and drag the downloaded file into the desired folder.
 - **Synced folder** is available under **Google Drive** if you use Google Drive for desktop. Choose your Google Drive folder in the system file window. If the browser does not support choosing a save location, move the download into the synced folder yourself.
 
-Signing in to Chrome alone does not grant the editor access to your Drive. The browser-only transfer requires the manual download or upload step unless the site owner has configured **Continue with Google**. Browser autosave stays local in all cases.
+Signing in to Chrome alone does not grant the editor access to your Drive. Browser autosave stays local in all cases.
 
 ## Record an outlet's circuit
 
@@ -56,11 +57,11 @@ GitHub Pages publishes the repository root from `main`. The site's `index.html` 
 
 ## Optional direct Google Drive integration for site owners
 
-Configure this once per deployment to let users choose their own Google account and open files with Google Picker. No backend or client secret is needed.
+If you host your own copy, replace the public settings with your own Google Cloud project values or clear them to disable sign-in. Configure this once per deployment to let users choose their own Google account and open files with Google Picker. No backend or client secret is needed.
 
 1. In one [Google Cloud project](https://console.cloud.google.com/), enable Google Drive API and Google Picker API. Configure the OAuth audience and consent screen for the `https://www.googleapis.com/auth/drive.file` scope. Add test users if the app is in testing.
 2. Create a **Web application** OAuth client. Add the editor's origin to **Authorized JavaScript origins**, e.g. `https://nosejam.github.io` without the repository path. For local testing, add the exact localhost origin and port.
-3. Create a browser API key restricted to Google Picker API and the hosting site's HTTP referrers (e.g. `https://nosejam.github.io/*`). Follow the [Google Picker setup guide](https://developers.google.com/workspace/drive/picker/guides/sample).
+3. Create a browser API key restricted to Google Picker API and Google Drive API. Allow both the hosting site (e.g. `https://nosejam.github.io/*`) and the Picker iframe (`https://docs.google.com/*`) under website restrictions. Follow the [Google Picker setup guide](https://developers.google.com/workspace/drive/picker/guides/sample).
 4. In `floorplan_cad.html`, set the three public values in `const DRIVE`. Use the web client ID for `clientId`, the numeric project number as a string for `appId`, and the restricted browser key for `apiKey`. Never put a client secret, access token, or service account key in this repository.
 5. Serve the editor over HTTPS or localhost. Under **Google Drive**, click **Continue with Google** and allow the pop-up. Test a new save and open the resulting JSON file with Picker.
 
