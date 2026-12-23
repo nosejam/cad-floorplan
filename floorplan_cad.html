@@ -124,7 +124,7 @@
     #file-dialog .btn-outline, #file-dialog .btn-primary { width: 100%; }
     #file-dialog .btn-outline { background: var(--bg-input); }
     #file-dialog .btn-outline:hover { border-color: var(--accent); }
-    #drive-web a { color: #93c5fd; }
+    #drive-web a, #file-dialog a, .brand-sub a { color: #93c5fd; }
     .file-actions { display: flex; justify-content: flex-end; }
     #file-status { color: #fcd34d; }
     .btn:hover { background: #334155; color: #fff; }
@@ -543,7 +543,7 @@
       <div class="brand-badge">CAD</div>
       <div>
         <div class="brand-title">Floor Plan CAD</div>
-        <div class="brand-sub">ANSI B (11"×17") Permit &amp; MEP Workstation</div>
+        <div class="brand-sub"><a href="about.html" target="_blank" rel="noopener">About</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a></div>
       </div>
     </div>
 
@@ -756,6 +756,7 @@
   </div>
   <div id="drive-options" hidden>
     <p id="drive-description"></p>
+    <p>Opened plans are saved in this browser. <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>
     <button class="btn btn-primary" id="drive-online" hidden>Continue with Google</button>
     <div id="drive-web">
       <p id="drive-instructions"></p>
@@ -3466,6 +3467,13 @@ function closePlan() {
 
 document.getElementById("btn-close-plan").addEventListener("click", closePlan);
 document.getElementById("btn-new-plan").addEventListener("click", closePlan);
+
+// Standalone downloads may not include the information pages.
+if (location.protocol === "file:") {
+  document.querySelectorAll('a[href="about.html"], a[href="privacy.html"]').forEach(link => {
+    link.href = "https://nosejam.github.io/cad-floorplan/" + link.getAttribute("href");
+  });
+}
 
 // Boot
 buildMepPalette();
