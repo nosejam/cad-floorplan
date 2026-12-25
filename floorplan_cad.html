@@ -44,6 +44,10 @@
     }
 
     /* ================= TOP TOOLBAR ================= */
+    .drawing-bar { display:flex; align-items:center; gap:5px; padding:5px 12px; background:#162032; color:#cbd5e1; font-size:12px; flex-wrap:wrap; border-bottom:1px solid #334155; }
+    #floor-list { width:clamp(115px, 16vw, 245px); padding:4px 6px; }
+    .drawing-note { margin-left:auto; color:#a9bad0; font-size:11px; }
+    @media(max-width:900px) { .drawing-note {display:none} }
     .topbar {
       background: var(--bg-chrome);
       border-bottom: 1px solid var(--border-chrome);
@@ -120,6 +124,7 @@
     #file-dialog h2 { font-size: 18px; }
     #file-dialog p:not(:empty) { margin-top: 16px; line-height: 1.45; }
     #file-dialog .btn { margin-top: 12px; font-size: 14px; padding: 10px 14px; }
+    #append-choice { margin-top:12px; display:block; }
     #file-dialog [hidden] { display: none; }
     #file-dialog .btn-outline, #file-dialog .btn-primary { width: 100%; }
     #file-dialog .btn-outline { background: var(--bg-input); }
@@ -416,6 +421,13 @@
       z-index: 25;
       box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
     }
+    .wall-note { font-size:11px; color:#b4c7de; line-height:1.5; margin:6px 0; }
+    .rule-row { display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #334155; font-size:11px; }
+    #wall-type-bar { width:max-content; max-width:96%; flex-wrap:wrap; justify-content:center; color:#cbd5e1; font-size:11px; }
+    #wall-type-bar select, #wall-type-bar input[type=number] { color:white; background:#1e293b; padding:4px; border:1px solid #475569; border-radius:4px; }
+    #wall-type-bar input[type=number] { width:55px; }
+    #wall-type-bar label { white-space:nowrap; }
+    #wall-type-bar.visible ~ .kbd-hud { top:105px; }
     .context-bar.visible { display: flex; }
 
     /* Direct keyboard length HUD */
@@ -588,6 +600,16 @@
     </div>
   </header>
 
+  <nav class="drawing-bar no-print" aria-label="Drawing pages">
+    <label for="floor-list">Floor</label>
+    <select class="select" id="floor-list"></select>
+    <button class="btn btn-outline" id="floor-add">+ Add</button>
+    <button class="btn" id="floor-copy">Duplicate</button>
+    <button class="btn" id="floor-rename">Rename</button>
+    <button class="btn" id="floor-remove">Delete floor</button>
+    <span class="drawing-note">JSON saves all floors · Print and drawing exports use this floor</span>
+  </nav>
+
   <!-- MAIN WORKSPACE -->
   <div class="workspace">
 
@@ -635,6 +657,10 @@
         </div>
 
         <div class="section">
+          <button class="btn btn-outline btn-full" id="connect-existing">Join touching walls</button>
+          <p class="wall-note">Connect existing endpoints and T-junctions on this floor. Undo to revert.</p>
+        </div>
+        <div class="section">
           <div class="section-hdr">Layer Visibility</div>
           <div id="layer-list"></div>
         </div>
@@ -653,6 +679,11 @@
         <button class="pill active" data-wtype="full">Full Wall</button>
         <button class="pill" data-wtype="half">Half Wall</button>
         <button class="pill" data-wtype="half_glass">Half Wall w/ Glass</button>
+        <label>Thickness (in) <input type="number" id="draft-thick" min="1" step="0.5" value="4.5"></label>
+        <label>Start <select id="draft-start"><option value="center">Centerline</option><option value="inside">Inside</option><option value="outside">Outside</option></select></label>
+        <label>End <select id="draft-end"><option value="center">Centerline</option><option value="inside">Inside</option><option value="outside">Outside</option></select></label>
+        <label><input id="auto-join" type="checkbox" checked> Auto-join</label>
+        <label><input id="auto-axis" type="checkbox" checked> Lock axes</label>
       </div>
 
       <!-- Floating Stair Preset Selector -->
@@ -750,6 +781,9 @@
 
 <dialog id="file-dialog" aria-labelledby="file-heading">
   <h2 id="file-heading"></h2>
+  <label id="append-choice">
+    <input type="checkbox" id="append-floors"> Add as floors in the current building
+  </label>
   <div id="storage-options">
     <button class="btn btn-outline" id="file-local">This device</button>
     <button class="btn btn-outline" id="file-drive">Google Drive</button>
@@ -825,7 +859,7 @@ function createInitialState() {
   return {
     meta: { ...DEFAULT_META },
     scopeBox: { ...DEFAULT_SCOPE },
-    walls: [], doors: [], windows: [], stairs: [], dims: [], labels: [], mep: []
+    sheet: {}, constraints: [], walls: [], doors: [], windows: [], stairs: [], dims: [], labels: [], mep: []
   };
 }
 
@@ -860,17 +894,19 @@ function normalizeState(raw) {
 
   const walls = Array.isArray(raw.walls) ? raw.walls.map(w => {
     let t = typeof w.thickness === "number" ? w.thickness : 4.5;
-    if (t > 0 && t < 1.5) t = round2(t * 12);
+    if (!raw.constraints && t > 0 && t < 1.5) t = round2(t * 12);
     let wt = w.wallType || "full";
     if (wt === "half-glass") wt = "half_glass";
     return {
-      id: w.id || uid("w"),
+      id: String(w.id || uid("w")),
       x1: Number(w.x1) || 0, y1: Number(w.y1) || 0,
       x2: Number(w.x2) || 0, y2: Number(w.y2) || 0,
-      thickness: t,
+      thickness: t>0?t:4.5,
+      startRef: refs.includes(w.startRef)?w.startRef:"center",
+      endRef: refs.includes(w.endRef)?w.endRef:"center",
       style: w.style || "hatch",
       wallType: wt,
-      callout: w.callout
+      callout: typeof w.callout==="string"?w.callout:undefined
     };
   }) : [];
 
@@ -902,7 +938,7 @@ function normalizeState(raw) {
   })) : [];
 
   const dims = Array.isArray(raw.dims) ? raw.dims.map(dm => ({
-    id: dm.id || uid("dim"),
+    id: dm.id || uid("dim"), wallId: dm.wallId,
     x1: Number(dm.x1) || 0, y1: Number(dm.y1) || 0,
     x2: Number(dm.x2) || 0, y2: Number(dm.y2) || 0,
     offset: typeof dm.offset === "number" ? dm.offset : -2.2,
@@ -946,7 +982,12 @@ function normalizeState(raw) {
     };
   }).filter(Boolean);
 
-  return { meta, scopeBox, walls, doors, windows, stairs, dims, labels, mep };
+  const sheet = {
+    sheetSize: raw.sheet?.sheetSize === "letter" ? "letter" : "tabloid",
+    stripLayout: raw.sheet?.stripLayout === "bottom" ? "bottom" : "right",
+    showLegend: raw.sheet?.showLegend !== false, hideGridOnExport: raw.sheet?.hideGridOnExport !== false
+  };
+  return { sheet, constraints: normalizeRules(raw.constraints ?? [],walls), meta, scopeBox, walls, doors, windows, stairs, dims, labels, mep };
 }
 
 // ============================================================================
@@ -1111,8 +1152,453 @@ function buildSymbolMarkup(type, color, bwMode) {
 // ============================================================================
 // 4. APPLICATION STATE & SHEET CONFIGURATION
 // ============================================================================
-let data = loadSavedData();
-let history = [JSON.stringify(data)];
+// Wall geometry is in feet on the centerline. References change the measured
+// span, never the location of a joint when a reference is switched.
+const wallLength = (w) => dist(w.x1, w.y1, w.x2, w.y2);
+const wallAngle = (w) => Math.atan2(w.y2 - w.y1, w.x2 - w.x1);
+const radius = (w) => w.thickness / 24;
+const endpoint = (w, i) => ({ x: w["x" + i], y: w["y" + i] });
+const separation = (a, b) => dist(a.x, a.y, b.x, b.y);
+const refs = ["center", "inside", "outside"];
+const refSign = (ref) => (ref === "inside" ? 1 : ref === "outside" ? -1 : 0);
+const ruleNames = {
+  coincident: "Coincident",
+  onWall: "Point on wall",
+  horizontal: "Horizontal",
+  vertical: "Vertical",
+  parallel: "Parallel",
+  perpendicular: "Perpendicular",
+  equal: "Equal length",
+  collinear: "Collinear",
+  tangent: "Tangent (straight)",
+  midpoint: "Midpoint",
+  angle: "Angle between",
+  length: "Lock length",
+  fixed: "Fix wall"
+};
+const singleRules = ["horizontal", "vertical", "length", "fixed"];
+const endRules = ["coincident", "tangent", "onWall", "midpoint"];
+
+function jointGeometry(w, i) {
+  const p = endpoint(w, i),
+    sign = i === 1 ? 1 : -1;
+  const u = Math.cos(wallAngle(w)) * sign,
+    v = Math.sin(wallAngle(w)) * sign;
+  const corners = [];
+  let through = null,
+    continuation = false;
+  for (const b of data.walls) {
+    if (b === w || b.id === w.id) continue;
+    if (
+      p.x < Math.min(b.x1, b.x2) - 1e-5 ||
+      p.x > Math.max(b.x1, b.x2) + 1e-5 ||
+      p.y < Math.min(b.y1, b.y2) - 1e-5 ||
+      p.y > Math.max(b.y1, b.y2) + 1e-5 ||
+      wallLength(b) < 1e-6
+    )
+      continue;
+    const dx = b.x2 - b.x1,
+      dy = b.y2 - b.y1,
+      L = wallLength(b);
+    const along = ((p.x - b.x1) * dx + (p.y - b.y1) * dy) / L;
+    if (along < -1e-5 || along > L + 1e-5 || Math.abs((p.x - b.x1) * dy - (p.y - b.y1) * dx) > L * 1e-5) continue;
+    const reverse = along > L / 2 ? -1 : 1;
+    const cross = (reverse * (u * dy - v * dx)) / L,
+      dot = (reverse * (u * dx + v * dy)) / L;
+    if (Math.abs(cross) < 1e-6) {
+      if (dot < 0) continuation = true;
+      continue;
+    }
+    if (along > 1e-5 && along < L - 1e-5) {
+      through = radius(b) / Math.abs(cross);
+    } else {
+      // Intersect the two offset face lines at this corner.
+      corners.push({ inset: (radius(b) + radius(w) * dot) / Math.abs(cross), side: Math.sign(cross), cross });
+    }
+  }
+  if (through !== null) return { inset: through, cap: 0 };
+  if (corners.length === 1) return { ...corners[0], cap: 0 };
+  if (corners.length) {
+    const best = corners.sort((a, b) => Math.abs(b.cross) - Math.abs(a.cross))[0];
+    return { inset: best.inset, cap: radius(w) };
+  }
+  return continuation ? { inset: 0, cap: 0 } : { inset: radius(w), cap: radius(w) };
+}
+
+function wallSpan(w) {
+  const a = refSign(w.startRef),
+    b = refSign(w.endRef);
+  const start = a ? a * jointGeometry(w, 1).inset : 0;
+  const end = b ? b * jointGeometry(w, 2).inset : 0;
+  const u = Math.cos(wallAngle(w)),
+    v = Math.sin(wallAngle(w));
+  return {
+    x1: w.x1 + start * u,
+    y1: w.y1 + start * v,
+    x2: w.x2 - end * u,
+    y2: w.y2 - end * v,
+    length: wallLength(w) - start - end
+  };
+}
+
+function drawingDimensions() {
+  return data.dims.map((d) => {
+    const wall = d.wallId && data.walls.find((w) => w.id === d.wallId);
+    return wall ? { ...d, ...wallSpan(wall) } : d;
+  });
+}
+
+function normalizeRules(raw, walls) {
+  const ids = new Set(walls.map((w) => w.id));
+  if (ids.size !== walls.length || !Array.isArray(raw)) throw new Error("Invalid wall references");
+  return raw.map((c) => {
+    if (
+      !Object.hasOwn(ruleNames, c.kind) ||
+      !ids.has(c.a) ||
+      (!singleRules.includes(c.kind) && (!ids.has(c.b) || c.b === c.a)) ||
+      (endRules.includes(c.kind) && (![1, 2].includes(c.i) || ![1, 2].includes(c.j))) ||
+      (["length", "angle"].includes(c.kind) && !Number.isFinite(c.value))
+    )
+      throw new Error("Invalid constraint");
+    return { ...c };
+  });
+}
+
+// Shared endpoints use the same solver point, so no gap can accumulate.
+// Project the remaining scalar equations onto free coordinates; commit only
+// after every residual is within tolerance. Fixed and dragged points stay put.
+function solveWalls(pins = [], extra = []) {
+  const walls = data.walls,
+    rules = data.constraints.concat(extra);
+  const pairs = new Map(walls.map((w) => [w.id, [null, endpoint(w, 1), endpoint(w, 2)]]));
+  function root(p) {
+    while (p.parent) p = p.parent;
+    return p;
+  }
+  for (const c of rules) {
+    if (c.kind !== "coincident" && c.kind !== "tangent") continue;
+    const a = root(pairs.get(c.a)[c.i]),
+      b = root(pairs.get(c.b)[c.j]);
+    if (a !== b) a.parent = b;
+  }
+  for (const pair of pairs.values()) for (const i of [1, 2]) pair[i] = root(pair[i]);
+  const fixed = rules.filter((c) => c.kind === "fixed").map((c) => walls.find((w) => w.id === c.a));
+  for (const w of [...fixed, ...pins]) {
+    for (const i of [1, 2]) {
+      if (w.pin && w.pin !== i) continue;
+      const p = pairs.get(w.id)[i],
+        q = endpoint(w, i);
+      if (p.locked && separation(p, q) > 1e-6) return false;
+      Object.assign(p, q, { locked: true });
+    }
+  }
+  const equations = [];
+  const direction = (p, q) => Math.atan2(q.y - p.y, q.x - p.x);
+  for (const c of rules) {
+    const [, p, q] = pairs.get(c.a),
+      [, r, s] = pairs.get(c.b) || [];
+    const free = [...new Set([p, q, r, s].filter((t) => t && !t.locked))];
+    const add = (fn) => equations.push({ fn, free });
+    const t = c.i === 1 ? p : q;
+    const side = (pt) => ((pt.x - r.x) * (s.y - r.y) - (pt.y - r.y) * (s.x - r.x)) / (separation(r, s) || 1);
+    switch (c.kind) {
+      case "horizontal":
+        add(() => p.y - q.y);
+        break;
+      case "vertical":
+        add(() => p.x - q.x);
+        break;
+      case "length":
+        add(() => separation(p, q) - c.value);
+        break;
+      case "equal":
+        add(() => separation(p, q) - separation(r, s));
+        break;
+      case "midpoint":
+        for (const k of ["x", "y"]) add(() => t[k] - (r[k] + s[k]) / 2);
+        break;
+      case "onWall":
+        add(() => side(t));
+        add(() => {
+          const L = separation(r, s) || 1;
+          const d = ((t.x - r.x) * (s.x - r.x) + (t.y - r.y) * (s.y - r.y)) / L;
+          return d < 0 ? d : Math.max(0, d - L);
+        });
+        break;
+      case "collinear":
+        add(() => side(p));
+        add(() => side(q));
+        break;
+      case "parallel":
+      case "perpendicular":
+      case "angle":
+      case "tangent": {
+        const angle =
+          c.kind === "angle"
+            ? (c.value * Math.PI) / 180
+            : c.kind === "perpendicular"
+              ? Math.PI / 2
+              : c.kind === "tangent" && c.i === c.j
+                ? Math.PI
+                : 0;
+        const period = ["angle", "tangent"].includes(c.kind) ? 2 * Math.PI : Math.PI;
+        add(() => {
+          const diff = direction(p, q) - direction(r, s) - angle;
+          return diff - period * Math.round(diff / period);
+        });
+        break;
+      }
+    }
+  }
+  const eps = 1e-6;
+  for (let pass = 0; pass < 180; pass++) {
+    let worst = 0;
+    for (const { fn, free } of equations) {
+      const error = fn();
+      if (Math.abs(error) < 1e-8) continue;
+      worst = Math.max(worst, Math.abs(error));
+      const gradients = [];
+      let norm = 0;
+      for (const p of free)
+        for (const k of ["x", "y"]) {
+          const old = p[k];
+          p[k] = old + eps;
+          let g = (fn() - error) / eps;
+          if (Math.abs(g) > 1e5) {
+            p[k] = old - eps;
+            g = (error - fn()) / eps;
+          }
+          p[k] = old;
+          gradients.push([p, k, g]);
+          norm += g * g;
+        }
+      if (norm > 1e-16) for (const [p, k, g] of gradients) p[k] -= (error * g) / norm;
+    }
+    if (worst < 1e-8) break;
+  }
+  if (equations.some(({ fn }) => !(Math.abs(fn()) < 1e-6))) return false;
+  for (const [, p, q] of pairs.values()) if (!(separation(p, q) > 0.001)) return false;
+  for (const w of walls) {
+    const [, p, q] = pairs.get(w.id);
+    Object.assign(w, { x1: p.x, y1: p.y, x2: q.x, y2: q.y });
+  }
+  return true;
+}
+
+function addRule(c) {
+  if (
+    c.kind === "coincident" &&
+    data.constraints.some(
+      (r) => r.kind === "coincident" && r.a === c.b && r.b === c.a && r.i === c.j && r.j === c.i
+    )
+  )
+    return;
+  const duplicate = data.constraints.some(
+    (r) =>
+      r.kind === c.kind &&
+      r.a === c.a &&
+      r.b === c.b &&
+      (!endRules.includes(c.kind) || (r.i === c.i && r.j === c.j))
+  );
+  if (!duplicate) data.constraints.push(c);
+}
+
+function joinEndpoint(w, i, force = false) {
+  if (!force && !document.getElementById("auto-join").checked) return;
+  const p = endpoint(w, i);
+  for (const b of data.walls)
+    if (b !== w)
+      for (const j of [1, 2]) {
+        if (separation(p, endpoint(b, j)) < 1e-6) {
+          addRule({ kind: "coincident", a: w.id, i, b: b.id, j });
+          return;
+        }
+      }
+  for (const b of data.walls)
+    if (b !== w) {
+      const dx = b.x2 - b.x1,
+        dy = b.y2 - b.y1,
+        x = p.x - b.x1,
+        y = p.y - b.y1;
+      const along = x * dx + y * dy;
+      if (along > 0 && along < dx * dx + dy * dy && Math.abs(x * dy - y * dx) < 1e-6 * wallLength(b)) {
+        addRule({ kind: "onWall", a: w.id, i, b: b.id, j: 1 });
+        return;
+      }
+    }
+}
+
+document.getElementById("connect-existing").onclick = () => {
+  const before = data.constraints.length;
+  for (const w of data.walls) for (const i of [1, 2]) joinEndpoint(w, i, true);
+  pushHistory();
+  renderInspector();
+  showToast(`Added ${data.constraints.length - before} wall connections`);
+};
+
+function wallSnap(x, y, exclude = null) {
+  const pt = snapPoint(x, y, exclude);
+  if (ui.snapIndicator || !ui.snapWall) return pt;
+  const hit = findNearestWallPoint(x, y, 0.28, exclude);
+  if (!hit) return pt;
+  ui.snapIndicator = { x: hit.x, y: hit.y };
+  return ui.snapIndicator;
+}
+
+function draftWall(start, end) {
+  const control = (id) => document.getElementById(id).value;
+  return {
+    x1: start.x,
+    y1: start.y,
+    x2: end.x,
+    y2: end.y,
+    startRef: control("draft-start"),
+    endRef: control("draft-end"),
+    thickness: Math.max(1, Number(control("draft-thick")) || 4.5),
+    style: "hatch",
+    wallType: ui.activeWallType,
+    callout:
+      ui.activeWallType === "half_glass"
+        ? "HALF WALL / UPPER GLASS"
+        : ui.activeWallType === "half"
+          ? '42" HALF WALL'
+          : ""
+  };
+}
+
+function finishWall(end, exact) {
+  const w = draftWall(ui.drawWallStart, end);
+  if (exact) {
+    const angle = wallAngle(w);
+    // The cursor indicates direction only. A future return defaults to the
+    // new wall thickness until a real wall meets the computed endpoint.
+    const start = refSign(w.startRef) * jointGeometry(w, 1).inset;
+    const length =
+      Math.abs(wallSpan(w).length - exact) < 1e-6 ? wallLength(w) : exact + start + refSign(w.endRef) * radius(w);
+    if (length <= 0.05) return showToast("Length is too short for those faces");
+    w.x2 = w.x1 + length * Math.cos(angle);
+    w.y2 = w.y1 + length * Math.sin(angle);
+  }
+  if (exact && Math.abs(wallSpan(w).length - exact) > 1e-5)
+    return showToast("End face changed at a junction. Snap to the corner and edit the span.");
+  if (wallLength(w) < 0.05 || wallSpan(w).length <= 0) return showToast("Wall is too short");
+  w.id = uid("w");
+  data.walls.push(w);
+  joinEndpoint(w, 1);
+  joinEndpoint(w, 2);
+  if (ui.ortho && document.getElementById("auto-axis").checked) {
+    if (Math.abs(w.x1 - w.x2) < 1e-7) addRule({ kind: "vertical", a: w.id });
+    else if (Math.abs(w.y1 - w.y2) < 1e-7) addRule({ kind: "horizontal", a: w.id });
+  }
+  ui.drawWallStart = endpoint(w, 2);
+  ui.kbdBuffer = "";
+  updateKbdHud();
+  pushHistory();
+  render();
+  renderPreview();
+}
+
+function newBuilding(plan = createInitialState()) {
+  return { version: 2, activeFloor: 0, floors: [{ name: "Floor 1", plan }] };
+}
+
+function readBuilding(raw) {
+  function readPlan(value) {
+    const keys = ["walls", "doors", "windows", "stairs", "dims", "labels", "mep", "symbols", "fixtures"];
+    if (
+      !value ||
+      typeof value !== "object" ||
+      !keys.some((k) => Array.isArray(value[k])) ||
+      keys.some((k) => k in value && !Array.isArray(value[k]))
+    )
+      throw new Error("Invalid drawing");
+    const plan = normalizeState(value);
+    if (
+      plan.walls.some(
+        (w) => !Number.isFinite(wallLength(w)) || wallLength(w) < 0.001 || !Number.isFinite(w.thickness)
+      ) ||
+      typeof plan.meta.notes !== "string" ||
+      plan.labels.some((l) => typeof l.text !== "string")
+    )
+      throw new Error();
+    return plan;
+  }
+  if (!raw?.floors) return newBuilding(readPlan(raw));
+  if (raw.version !== 2) throw new Error("Unsupported building format");
+  const floors = raw.floors.map((f) => {
+    if (typeof f.name !== "string" || !f.name.trim()) throw new Error();
+    return { name: f.name, plan: readPlan(f.plan) };
+  });
+  if (!floors.length) throw new Error();
+  const activeFloor = Number.isInteger(raw.activeFloor) && floors[raw.activeFloor] ? raw.activeFloor : 0;
+  return { version: 2, activeFloor, floors };
+}
+
+const floorList = document.getElementById("floor-list");
+function displayFloors() {
+  ui.sheetSize = data.sheet.sheetSize || "tabloid";
+  ui.stripLayout = data.sheet.stripLayout || "right";
+  ui.showLegend = data.sheet.showLegend !== false;
+  ui.hideGridOnExport = data.sheet.hideGridOnExport !== false;
+  updateDynamicPageCSS();
+  floorList.replaceChildren(...building.floors.map((f, i) => new Option(f.name, i)));
+  floorList.selectedIndex = building.activeFloor;
+  document.getElementById("floor-remove").disabled = building.floors.length < 2;
+}
+
+function activateBuilding(next) {
+  building = next;
+  data = building.floors[building.activeFloor].plan;
+  refreshPlanView();
+}
+
+floorList.onchange = () => {
+  const next = floorList.selectedIndex;
+  pushHistory();
+  building.activeFloor = next;
+  activateBuilding(building);
+  // Switching views does not consume an undo step.
+  history[historyIdx] = JSON.stringify(building);
+  saveToStorage();
+};
+
+function editFloors(action) {
+  const { floors, activeFloor: i } = building;
+  let name;
+  if (action === "remove") {
+    if (floors.length === 1 || !confirm(`Delete “${floors[i].name}” and its entire drawing?`)) return;
+  } else {
+    const suggestion =
+      action === "rename"
+        ? floors[i].name
+        : action === "copy"
+          ? floors[i].name + " copy"
+          : "Floor " + (floors.length + 1);
+    name = prompt("Floor or drawing name", suggestion)?.trim();
+    if (!name) return;
+    if (floors.some((f, j) => f.name === name && !(action === "rename" && i === j))) {
+      return showToast("Choose a different floor name");
+    }
+  }
+  pushHistory();
+  if (action === "remove") {
+    floors.splice(i, 1);
+    building.activeFloor = Math.min(i, floors.length - 1);
+  } else if (action === "rename") floors[i].name = name;
+  else {
+    const plan = action === "copy" ? structuredClone(data) : createInitialState();
+    building.activeFloor = floors.push({ name, plan }) - 1;
+  }
+  activateBuilding(building);
+  pushHistory();
+}
+for (const action of ["add", "copy", "remove", "rename"]) {
+  document.getElementById("floor-" + action).onclick = () => editFloors(action);
+}
+
+let building = loadSavedData();
+let data = building.floors[building.activeFloor].plan;
+let history = [JSON.stringify(building)];
 let historyIdx = 0;
 
 const ui = {
@@ -1155,20 +1641,20 @@ const drawingWorldEl = document.getElementById("drawing-world");
 function loadSavedData() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return normalizeState(JSON.parse(raw));
+    if (raw) return readBuilding(JSON.parse(raw));
   } catch (e) {}
-  return createInitialState();
+  return newBuilding();
 }
 
 function saveToStorage() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(building));
     document.getElementById("status-saved").textContent = "Auto-saved";
-  } catch (e) {}
+  } catch (e) { document.getElementById("status-saved").textContent = "Autosave failed · Save JSON"; }
 }
 
 function pushHistory() {
-  const snap = JSON.stringify(data);
+  const snap = JSON.stringify(building);
   if (history[historyIdx] === snap) return;
   history = history.slice(0, historyIdx + 1);
   history.push(snap);
@@ -1181,24 +1667,18 @@ function pushHistory() {
 function undo() {
   if (historyIdx <= 0) return;
   historyIdx--;
-  data = JSON.parse(history[historyIdx]);
-  ui.selected = null;
+  activateBuilding(JSON.parse(history[historyIdx]));
   saveToStorage();
   updateUndoButtons();
-  render();
-  renderInspector();
   showToast("Undo");
 }
 
 function redo() {
   if (historyIdx >= history.length - 1) return;
   historyIdx++;
-  data = JSON.parse(history[historyIdx]);
-  ui.selected = null;
+  activateBuilding(JSON.parse(history[historyIdx]));
   saveToStorage();
   updateUndoButtons();
-  render();
-  renderInspector();
   showToast("Redo");
 }
 
@@ -1236,9 +1716,11 @@ function computeWorldBoundsPx() {
   };
 
   for (const w of data.walls) { add(w.x1, w.y1); add(w.x2, w.y2); }
+  for (const win of data.windows) { add(win.x-win.width/2, win.y-win.width/2); add(win.x+win.width/2, win.y+win.width/2); }
+  for (const symbol of data.mep) add(symbol.x, symbol.y);
   for (const d of data.doors) { add(d.x - d.width, d.y - d.width); add(d.x + d.width, d.y + d.width); }
   for (const st of data.stairs) { add(st.x, st.y); add(st.x + st.w, st.y + st.h); }
-  for (const dm of data.dims) {
+  for (const dm of drawingDimensions()) {
     add(dm.x1, dm.y1); add(dm.x2, dm.y2);
     const dx = dm.x2 - dm.x1, dy = dm.y2 - dm.y1, l = Math.hypot(dx, dy) || 1;
     const nx = -dy / l, ny = dx / l;
@@ -1356,13 +1838,16 @@ function applyOrtho(x1, y1, x2, y2, force) {
   const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
   if (len < 0.01) return { x: x2, y: y2 };
   const snapAng = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
-  return { x: round2(x1 + Math.cos(snapAng) * len), y: round2(y1 + Math.sin(snapAng) * len) };
+  const u=Math.cos(snapAng), v=Math.sin(snapAng);
+  const projected=dx*u+dy*v;
+  return { x:x1+u*projected, y:y1+v*projected };
 }
 
-function findNearestWallPoint(x, y, maxDist = 1.2) {
+function findNearestWallPoint(x, y, maxDist = 1.2, exclude=null) {
   if (!ui.snapWall) return null;
   let best = null, bestD = maxDist;
   for (const w of data.walls) {
+    if(w.id===exclude) continue;
     const dx = w.x2 - w.x1, dy = w.y2 - w.y1, lenSq = dx * dx + dy * dy;
     if (lenSq < 0.0001) continue;
     let t = Math.max(0, Math.min(1, ((x - w.x1) * dx + (y - w.y1) * dy) / lenSq));
@@ -1371,7 +1856,7 @@ function findNearestWallPoint(x, y, maxDist = 1.2) {
       bestD = d;
       const ang = Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
       const cross = dx * (y - py) - dy * (x - px);
-      best = { x: round2(px), y: round2(py), angle: ang, orientAngle: cross >= 0 ? ang : (ang + 180) % 360, wall: w };
+      best = { x: px, y: py, angle: ang, orientAngle: cross >= 0 ? ang : (ang + 180) % 360, wall: w };
     }
   }
   return best;
@@ -1403,7 +1888,7 @@ function render() {
   clipRect.setAttribute("width", layout.safe.w);
   clipRect.setAttribute("height", layout.safe.h);
 
-  updateWorldFitTransform();
+  if(!ui.drag || ui.drag.mode==="pan") updateWorldFitTransform();
   renderSheetBg(layout);
   renderGrid();
   renderStairs();
@@ -1511,59 +1996,101 @@ function renderStairs() {
   }
 }
 
+// Use world coordinates for every contour. Stroke all boundaries first, then
+// fill each material as a single nonzero path, covering internal seams.
+function wallContour(w) {
+  const u = Math.cos(wallAngle(w)),
+    v = Math.sin(wallAngle(w));
+  const joints = [null, jointGeometry(w, 1), jointGeometry(w, 2)];
+  function corner(i, side) {
+    const j = joints[i],
+      dir = i === 1 ? 1 : -1;
+    const along = j.side && Math.abs(j.inset) < wallLength(w) / 2 ? j.side * side * j.inset : -dir * j.cap;
+    const across = side * radius(w);
+    return wx(w["x" + i] + along * u - across * v) + "," + wy(w["y" + i] + along * v + across * u);
+  }
+  return "M" + [corner(1, -1), corner(2, -1), corner(2, 1), corner(1, 1)].join("L") + "Z";
+}
+
 function renderWalls() {
   const g = document.getElementById("layer-walls");
-  g.innerHTML = "";
+  g.replaceChildren();
   if (!ui.layers.walls) return;
-
+  const groups = new Map();
+  const details = el("g", {}, g);
   for (const w of data.walls) {
-    const isSel = ui.selected && ui.selected.type === "wall" && ui.selected.id === w.id;
     const inScope = isSegmentInScope(w.x1, w.y1, w.x2, w.y2);
-    const op = inScope ? 1 : 0.35;
-    const x1 = wx(w.x1), y1 = wy(w.y1), x2 = wx(w.x2), y2 = wy(w.y2);
-    const lenPx = Math.hypot(x2 - x1, y2 - y1);
-    const angDeg = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
-    const thickPx = Math.max(4.5, ((w.thickness || 4.5) / 12) * PX_PER_FT);
-    const ext = thickPx / 2;
-
-    const wg = el("g", {
-      class: "cad-selectable", "data-type": "wall", "data-id": w.id,
-      opacity: op,
-      transform: `translate(${x1} ${y1}) rotate(${angDeg})`
-    }, g);
-
-    const selStroke = "#2563eb";
-    if (w.wallType === "half") {
-      el("rect", {
-        x: -ext, y: -thickPx / 2, width: lenPx + thickPx, height: thickPx,
-        fill: "url(#pat-half-hatch)", stroke: isSel ? selStroke : "#475569",
-        "stroke-width": isSel ? 2.2 : 1.3, "stroke-dasharray": "6,3"
-      }, wg);
-      if (w.callout) renderWallCallout(wg, lenPx, thickPx, angDeg, w.callout, isSel ? selStroke : "#475569");
-    } else if (w.wallType === "half_glass") {
-      const glassCol = isSel ? selStroke : (ui.permitMode ? "#111827" : "#0284c7");
-      const glassTint = ui.permitMode ? "#ffffff" : "#e0f2fe";
-      el("rect", {
-        x: -ext, y: -thickPx / 2, width: lenPx + thickPx, height: thickPx,
-        fill: glassTint, stroke: isSel ? selStroke : "#334155", "stroke-width": isSel ? 2.2 : 1.3
-      }, wg);
-      const gy = Math.max(1.6, thickPx * 0.2);
-      el("line", { x1: 0, y1: -gy, x2: lenPx, y2: -gy, stroke: glassCol, "stroke-width": 1.3 }, wg);
-      el("line", { x1: 0, y1:  gy, x2: lenPx, y2:  gy, stroke: glassCol, "stroke-width": 1.3 }, wg);
-      for (let mx = 40; mx < lenPx - 20; mx += 60) {
-        el("line", { x1: mx, y1: -thickPx / 2, x2: mx, y2: thickPx / 2, stroke: glassCol, "stroke-width": 1.2 }, wg);
-      }
-      if (w.callout) renderWallCallout(wg, lenPx, thickPx, angDeg, w.callout, glassCol);
-    } else {
-      const fillStyle = w.style === "solid" ? "#111827" : (ui.permitMode ? "url(#pat-wall-hatch-bw)" : "url(#pat-wall-hatch)");
-      el("rect", {
-        x: -ext, y: -thickPx / 2, width: lenPx + thickPx, height: thickPx,
-        fill: fillStyle, stroke: isSel ? selStroke : "#111827", "stroke-width": isSel ? 2.4 : (ui.permitMode && inScope ? 1.8 : 1.4)
-      }, wg);
+    if (!groups.has(inScope)) {
+      const group = el("g", { opacity: inScope ? 1 : 0.35, "pointer-events": "none" }, g);
+      groups.set(inScope, { outline: el("g", {}, group), group, fills: new Map() });
     }
-
-    el("line", { x1: 0, y1: 0, x2: lenPx, y2: 0, stroke: "transparent", "stroke-width": Math.max(16, thickPx + 8) }, wg);
+    const { outline, fills } = groups.get(inScope);
+    const half = w.wallType === "half",
+      glass = w.wallType === "half_glass";
+    const fill = glass
+      ? ui.permitMode
+        ? "#ffffff"
+        : "#e0f2fe"
+      : half
+        ? "url(#pat-half-hatch)"
+        : w.style === "solid"
+          ? "#111827"
+          : ui.permitMode
+            ? "url(#pat-wall-hatch-bw)"
+            : "url(#pat-wall-hatch)";
+    const d = wallContour(w);
+    el(
+      "path",
+      {
+        d,
+        fill: "none",
+        stroke: half ? "#475569" : glass ? "#334155" : "#111827",
+        "stroke-width": ui.permitMode && inScope ? 1.8 : 1.4,
+        "stroke-linejoin": "round",
+        "stroke-dasharray": half ? "6,3" : "none"
+      },
+      outline
+    );
+    if (!fills.has(fill)) fills.set(fill, []);
+    fills.get(fill).push(d);
+    const selected = !ui.exporting && ui.selected?.type === "wall" && ui.selected.id === w.id;
+    if (selected)
+      el(
+        "path",
+        { d, fill: "#2563eb33", stroke: "#2563eb", "stroke-width": 1.6, "pointer-events": "none" },
+        details
+      );
+    const lenPx = wx(wallLength(w)),
+      angDeg = (wallAngle(w) * 180) / Math.PI,
+      thickPx = wx(w.thickness / 12);
+    const wg = el(
+      "g",
+      {
+        class: "cad-selectable",
+        "data-type": "wall",
+        "data-id": w.id,
+        opacity: inScope ? 1 : 0.35,
+        transform: `translate(${wx(w.x1)} ${wy(w.y1)}) rotate(${angDeg})`
+      },
+      details
+    );
+    const col = selected ? "#2563eb" : glass && !ui.permitMode ? "#0284c7" : "#475569";
+    if (glass) {
+      const gy = Math.max(1.6, thickPx * 0.2);
+      for (const y of [-gy, gy])
+        el("line", { x1: 0, y1: y, x2: lenPx, y2: y, stroke: col, "stroke-width": 1.3 }, wg);
+      for (let x = 40; x < lenPx - 20; x += 60)
+        el("line", { x1: x, y1: -thickPx / 2, x2: x, y2: thickPx / 2, stroke: col, "stroke-width": 1.2 }, wg);
+    }
+    if (w.callout) renderWallCallout(wg, lenPx, thickPx, angDeg, w.callout, col);
+    const hitWidth = Math.max(16, thickPx + 8);
+    el("rect", { x: 0, y: -hitWidth / 2, width: lenPx, height: hitWidth, fill: "transparent" }, wg);
+    el("title", {}, wg).textContent = wallLabel(w);
   }
+  for (const { group, fills } of groups.values()) {
+    for (const [fill, paths] of fills) el("path", { d: paths.join(""), fill, "fill-rule": "nonzero" }, group);
+  }
+  g.append(details);
 }
 
 function renderWallCallout(wg, lenPx, thickPx, angDeg, text, color) {
@@ -1705,7 +2232,7 @@ function renderDims() {
   g.innerHTML = "";
   if (!ui.layers.dims) return;
 
-  for (const dm of data.dims) {
+  for (const dm of drawingDimensions()) {
     const isSel = ui.selected && ui.selected.type === "dim" && ui.selected.id === dm.id;
     const op = isSegmentInScope(dm.x1, dm.y1, dm.x2, dm.y2) ? 1 : 0.45;
     const x1 = wx(dm.x1), y1 = wy(dm.y1), x2 = wx(dm.x2), y2 = wy(dm.y2);
@@ -2090,6 +2617,15 @@ function renderHandles() {
   };
 
   if (ui.selected.type === "wall" || ui.selected.type === "dim") {
+    if (obj.wallId) return;
+    if(ui.selected.type==="wall") {
+      for(const i of [1,2]) {
+        const p=endpoint(obj,i);
+        const label=el("text",{x:wx(p.x)+9,y:wy(p.y)-10,fill:"#1d4ed8","font-size":13,"font-weight":700,
+          "paint-order":"stroke",stroke:"white","stroke-width":3,"pointer-events":"none"},g);
+        label.textContent=i===1?"A":"B";
+      }
+    }
     addH(obj.x1, obj.y1, "p1");
     addH(obj.x2, obj.y2, "p2");
   } else if (ui.selected.type === "door" || ui.selected.type === "window" || ui.selected.type === "mep") {
@@ -2121,7 +2657,7 @@ function renderPreview() {
       stroke: ui.activeWallType === "half_glass" ? "#0284c7" : "#2563eb",
       "stroke-width": 7, "stroke-opacity": 0.45, "stroke-linecap": "round"
     }, g);
-    const len = dist(s.x, s.y, e.x, e.y);
+    const len = Math.max(0,wallSpan(draftWall(s,e)).length);
     const ang = Math.round((Math.atan2(e.y - s.y, e.x - s.x) * 180) / Math.PI);
     const mx = (wx(s.x) + wx(e.x)) / 2, my = (wy(s.y) + wy(e.y)) / 2 - 14;
     el("rect", { x: mx - 56, y: my - 12, width: 112, height: 18, rx: 4, fill: "#0f172a" }, g);
@@ -2288,13 +2824,13 @@ function renderSheetPanel() {
   `;
 
   document.getElementById("sh-size").addEventListener("change", e => {
-    ui.sheetSize = e.target.value; updateDynamicPageCSS(); render(); fitSheetToView();
+    data.sheet.sheetSize = ui.sheetSize = e.target.value; pushHistory(); updateDynamicPageCSS(); render(); fitSheetToView();
   });
   document.getElementById("sh-strip").addEventListener("change", e => {
-    ui.stripLayout = e.target.value; render(); fitSheetToView();
+    data.sheet.stripLayout = ui.stripLayout = e.target.value; pushHistory(); render(); fitSheetToView();
   });
-  document.getElementById("sh-legend").addEventListener("change", e => { ui.showLegend = e.target.checked; render(); });
-  document.getElementById("sh-hidegrid").addEventListener("change", e => { ui.hideGridOnExport = e.target.checked; });
+  document.getElementById("sh-legend").addEventListener("change", e => { data.sheet.showLegend = ui.showLegend = e.target.checked; pushHistory(); render(); });
+  document.getElementById("sh-hidegrid").addEventListener("change", e => { data.sheet.hideGridOnExport = ui.hideGridOnExport = e.target.checked; pushHistory(); });
   document.getElementById("sh-auto-scale").addEventListener("click", resetScaleNote);
 
   const bind = (id, key) => document.getElementById(id).addEventListener("input", e => {
@@ -2317,6 +2853,217 @@ function resetScaleNote() {
   showToast("Automatic scale note enabled");
 }
 
+function wallLabel(w) {
+  return "Wall " + (data.walls.indexOf(w) + 1) + " · " + formatDimValue(wallLength(w), ui.unitMode);
+}
+
+function referenceFields(w) {
+  const field = (i, label, key) => `<div class="field"><label for="w-ref${i}">${label} reference</label>
+    <select class="select" id="w-ref${i}">${refs.map((r) => `<option value="${r}" ${w[key] === r ? "selected" : ""}>${r === "center" ? "Centerline" : r === "inside" ? "Inside" : "Outside"}</option>`).join("")}</select></div>`;
+  return `<div class="grid-2">${field(1, "A · Start", "startRef")}${field(2, "B · End", "endRef")}</div>
+    <p class="wall-note">Centerline ${formatDimValue(wallLength(w), ui.unitMode)} · A → B<br>Inside shortens the span. Outside extends it. Unjoined ends assume a matching return wall.</p>
+    <div class="field"><label for="w-anchor">When changing span</label>
+      <select id="w-anchor" class="select"><option value="1">Keep A fixed</option><option value="2">Keep B fixed</option></select>
+    </div>
+    <button class="btn btn-outline btn-full" id="wall-dim">Add linked dimension</button>`;
+}
+
+function constraintPanel(w) {
+  const targets = data.walls
+    .map((v, i) => (v === w ? "" : `<option value="${i}">${wallLabel(v)}</option>`))
+    .join("");
+  const ends = '<option value="1">A · Start</option><option value="2">B · End</option>';
+  const rules = data.constraints
+    .map((r, i) => {
+      if (r.a !== w.id && r.b !== w.id) return "";
+      const other = data.walls.find((v) => v.id === (w.id === r.a ? r.b : r.a));
+      const name = (id) => data.walls.findIndex((v) => v.id === id) + 1;
+      const pt = (n) => (n === 1 ? "A" : "B");
+      const desc = endRules.includes(r.kind)
+        ? ` ${name(r.a)}${pt(r.i)} → ${name(r.b)}${["coincident", "tangent"].includes(r.kind) ? pt(r.j) : ""}`
+        : other
+          ? " · Wall " + name(other.id)
+          : "";
+      const value =
+        r.kind === "angle"
+          ? ` ${Number(r.value)}°`
+          : r.kind === "length"
+            ? " " + formatDimValue(r.value, ui.unitMode)
+            : "";
+      return `<div class="rule-row">${ruleNames[r.kind]}${desc}${value}<button class="btn" title="Remove constraint" data-remove-rule="${i}">✕</button></div>`;
+    })
+    .join("");
+  return `<div class="section">
+    <div class="section-hdr">Constraints · Wall ${data.walls.indexOf(w) + 1}</div>
+    ${rules || '<p class="wall-note">No constraints yet.</p>'}
+    <div class="field"><label>Relation</label><select class="select" id="relation">
+    ${Object.entries(ruleNames)
+      .map(
+        ([key, name]) =>
+          `<option value="${key}" ${!targets && !singleRules.includes(key) ? "disabled" : ""}>${name}</option>`
+      )
+      .join("")}</select></div>
+    <div id="relation-target">
+      <div class="field"><label>Reference wall · Shift-click to pick</label><select id="other-wall" class="select">${targets}</select></div>
+      <div class="grid-2" id="rule-ends">
+        <div class="field"><label>This wall</label><select id="this-end" class="select">${ends}</select></div>
+        <div class="field" id="other-end-field"><label>Reference</label><select id="other-end" class="select">${ends}</select></div>
+      </div>
+      <div class="field" id="angle-field"><label>Clockwise from reference (°)</label><input class="input" id="rule-angle" type="number" value="45"></div>
+    </div>
+    <button id="apply-rule" class="btn btn-primary btn-full">Add constraint</button>
+    <p class="wall-note">Lock length and Equal use centerlines. Remove an axis lock to rotate freely.</p>
+  </div>`;
+}
+
+function bindWallPanel(w) {
+  const get = (id) => document.getElementById(id);
+  const refresh = () => {
+    pushHistory();
+    render();
+    renderInspector();
+  };
+  const conflict = () => {
+    showToast("Conflicting constraints. Remove a lock or change the reference.");
+    render();
+    renderInspector();
+  };
+  for (const i of [1, 2])
+    get("w-ref" + i).onchange = (e) => {
+      const key = i === 1 ? "startRef" : "endRef",
+        previous = w[key];
+      w[key] = e.target.value;
+      if (wallSpan(w).length <= 0) {
+        w[key] = previous;
+        showToast("Wall too short for those faces");
+      }
+      refresh();
+    };
+  get("wall-dim").onclick = () => {
+    const span = wallSpan(w);
+    const count = data.dims.filter((d) => d.wallId === w.id).length;
+    data.dims.push({
+      id: uid("dim"),
+      wallId: w.id,
+      x1: span.x1,
+      x2: span.x2,
+      y1: span.y1,
+      y2: span.y2,
+      offset: -2 - count,
+      auto: true,
+      customText: ""
+    });
+    refresh();
+  };
+  get("w-len").onchange = (e) => {
+    const requested = Number(e.target.value),
+      rad = wallAngle(w);
+    const anchor = +get("w-anchor").value;
+    const before = data.walls.map((v) => ({ ...v }));
+    for (let step = 0; step < 12; step++) {
+      const length = wallLength(w) + requested - wallSpan(w).length;
+      if (!(requested > 0 && length > 0.05 && Number.isFinite(length))) break;
+      const dx = length * Math.cos(rad),
+        dy = length * Math.sin(rad);
+      const target =
+        anchor === 1 ? { ...w, x2: w.x1 + dx, y2: w.y1 + dy } : { ...w, x1: w.x2 - dx, y1: w.y2 - dy };
+      if (!solveWalls([target])) break;
+      if (Math.abs(wallSpan(w).length - requested) < 1e-6) return refresh();
+    }
+    data.walls = before;
+    conflict();
+  };
+  get("w-thick").onchange = (e) => {
+    const t = Number(e.target.value);
+    if (t >= 1) w.thickness = t;
+    refresh();
+  };
+  get("w-ang").onchange = (e) => {
+    const r = (Number(e.target.value) * Math.PI) / 180,
+      l = wallLength(w);
+    if (!solveWalls([{ ...w, x2: w.x1 + l * Math.cos(r), y2: w.y1 + l * Math.sin(r) }])) return conflict();
+    refresh();
+  };
+  const kind = () => get("relation").value;
+  const target = () => data.walls[get("other-wall").value];
+  const ends = () => {
+    const b = target();
+    if (!b) return;
+    let best = Infinity;
+    for (const i of [1, 2])
+      for (const j of [1, 2]) {
+        const d = separation(endpoint(w, i), endpoint(b, j));
+        if (d < best) {
+          best = d;
+          get("this-end").value = i;
+          get("other-end").value = j;
+        }
+      }
+  };
+  get("other-wall").onchange = ends;
+  ends();
+  get("relation").onchange = () => {
+    get("relation-target").hidden = singleRules.includes(kind());
+    get("rule-ends").style.display = endRules.includes(kind()) ? "grid" : "none";
+    get("other-end-field").style.display = ["coincident", "tangent"].includes(kind()) ? "" : "none";
+    get("angle-field").style.display = kind() === "angle" ? "" : "none";
+  };
+  get("relation").onchange();
+  get("apply-rule").onclick = () => {
+    const c = { a: w.id, kind: kind() };
+    const b = singleRules.includes(c.kind) ? null : target();
+    if (b) c.b = b.id;
+    if (endRules.includes(c.kind)) Object.assign(c, { i: +get("this-end").value, j: +get("other-end").value });
+    if (c.kind === "length") c.value = wallLength(w);
+    if (c.kind === "angle") c.value = Number(get("rule-angle").value);
+    const pins = b ? [b] : [];
+    // Seed a rotation about the shared corner instead of shrinking the line
+    // when two perpendicular segments are made parallel (or vice versa).
+    if (
+      data.constraints.some(
+        (r) =>
+          r.a === w.id &&
+          r.kind === c.kind &&
+          r.b === c.b &&
+          (!endRules.includes(c.kind) || (r.i === c.i && r.j === c.j))
+      )
+    )
+      return showToast("That constraint already exists");
+    const original = { ...w };
+    if (
+      ["parallel", "perpendicular", "angle", "tangent", "horizontal", "vertical"].includes(c.kind) &&
+      !data.constraints.some((r) => r.kind === "fixed" && r.a === w.id)
+    ) {
+      const anchor = c.i || (b && [1, 2].some((j) => separation(endpoint(w, 2), endpoint(b, j)) < 1e-6) ? 2 : 1);
+      const p = c.kind === "tangent" ? endpoint(b, c.j) : endpoint(w, anchor);
+      let a = b ? wallAngle(b) : 0;
+      if (["vertical", "perpendicular"].includes(c.kind)) a += Math.PI / 2;
+      if (c.kind === "angle") a += (c.value * Math.PI) / 180;
+      else if (c.kind === "tangent") {
+        if (c.i === c.j) a += Math.PI;
+      } else if (Math.cos(a - wallAngle(w)) < 0) a += Math.PI;
+      const length = wallLength(w) * (anchor === 1 ? 1 : -1);
+      w["x" + anchor] = p.x;
+      w["y" + anchor] = p.y;
+      w["x" + (3 - anchor)] = p.x + length * Math.cos(a);
+      w["y" + (3 - anchor)] = p.y + length * Math.sin(a);
+    }
+    if (!solveWalls(pins, [c])) {
+      Object.assign(w, original);
+      return conflict();
+    }
+    addRule(c);
+    refresh();
+  };
+  document.querySelectorAll("[data-remove-rule]").forEach(
+    (button) =>
+      (button.onclick = () => {
+        data.constraints.splice(+button.dataset.removeRule, 1);
+        refresh();
+      })
+  );
+}
+
 function renderInspector() {
   renderSheetPanel();
   const panel = document.getElementById("rtab-props");
@@ -2336,11 +3083,11 @@ function renderInspector() {
   const type = ui.selected.type;
 
   if (type === "wall") {
-    const len = dist(obj.x1, obj.y1, obj.x2, obj.y2);
+    const len = wallSpan(obj).length;
     const ang = Math.round((Math.atan2(obj.y2 - obj.y1, obj.x2 - obj.x1) * 180) / Math.PI);
     panel.innerHTML = `
       <div class="section">
-        <div class="section-hdr"><span style="color:#60a5fa;">Selected Wall</span><span class="mono">${formatDimValue(len, ui.unitMode)}</span></div>
+        <div class="section-hdr"><span style="color:#60a5fa;">Wall ${data.walls.indexOf(obj)+1}</span><span class="mono">${formatDimValue(len, ui.unitMode)}</span></div>
         <div class="field">
           <label>Wall Type</label>
           <select id="w-type" class="select">
@@ -2350,10 +3097,11 @@ function renderInspector() {
           </select>
         </div>
         <div class="grid-2">
-          <div class="field"><label>Length (ft)</label><input id="w-len" type="number" step="0.01" class="input mono" value="${len.toFixed(2)}" /></div>
+          <div class="field"><label>Span (ft)</label><input id="w-len" type="number" step="any" class="input mono" value="${+len.toFixed(6)}" /></div>
           <div class="field"><label>Thickness (in)</label><input id="w-thick" type="number" step="0.5" class="input mono" value="${(obj.thickness || 4.5).toFixed(1)}" /></div>
         </div>
-        <div class="grid-2" style="margin-bottom:8px;">
+        ${referenceFields(obj)}
+        <div class="grid-2" style="margin:8px 0;">
           <div class="field" style="margin:0;"><label>Angle (°)</label><input id="w-ang" type="number" step="1" class="input mono" value="${ang}" /></div>
           <div class="field" style="margin:0;">
             <label>Fill Style</label>
@@ -2370,33 +3118,29 @@ function renderInspector() {
           <button class="btn btn-danger btn-full" id="btn-del">Delete Wall (Del)</button>
         </div>
       </div>
+      ${constraintPanel(obj)}
     `;
+    bindWallPanel(obj);
     document.getElementById("w-type").addEventListener("change", e => {
       obj.wallType = e.target.value;
       if (obj.wallType === "half_glass" && !obj.callout) obj.callout = "HALF WALL / UPPER GLASS";
       else if (obj.wallType === "half" && !obj.callout) obj.callout = '42" HALF WALL';
       pushHistory(); render(); renderInspector();
     });
-    document.getElementById("w-len").addEventListener("change", e => {
-      const nl = parseFloat(e.target.value);
-      if (nl > 0.1) {
-        const rad = Math.atan2(obj.y2 - obj.y1, obj.x2 - obj.x1);
-        obj.x2 = round2(obj.x1 + Math.cos(rad) * nl); obj.y2 = round2(obj.y1 + Math.sin(rad) * nl);
-        pushHistory(); render(); renderInspector();
-      }
-    });
-    document.getElementById("w-thick").addEventListener("input", e => { const v = parseFloat(e.target.value); if (v >= 1) { obj.thickness = v; render(); saveToStorage(); } });
     document.getElementById("w-style").addEventListener("change", e => { obj.style = e.target.value; pushHistory(); render(); });
-    document.getElementById("w-ang").addEventListener("change", e => {
-      const l = dist(obj.x1, obj.y1, obj.x2, obj.y2), r = ((parseFloat(e.target.value) || 0) * Math.PI) / 180;
-      obj.x2 = round2(obj.x1 + Math.cos(r) * l); obj.y2 = round2(obj.y1 + Math.sin(r) * l);
-      pushHistory(); render(); renderInspector();
-    });
     document.getElementById("w-callout").addEventListener("input", e => { obj.callout = e.target.value; render(); saveToStorage(); });
     document.getElementById("w-split").addEventListener("click", () => {
-      const mx = round2((obj.x1 + obj.x2) / 2), my = round2((obj.y1 + obj.y2) / 2);
-      const w2 = { ...obj, id: uid("w"), x1: mx, y1: my };
-      obj.x2 = mx; obj.y2 = my; data.walls.push(w2);
+      if(data.constraints.some(c=>(c.a===obj.id || c.b===obj.id) && !["horizontal","vertical","coincident","tangent"].includes(c.kind)) ||
+         data.dims.some(d=>d.wallId===obj.id)) return showToast("Remove linked dimensions and non-axis locks before splitting");
+      const mx=(obj.x1+obj.x2)/2, my=(obj.y1+obj.y2)/2;
+      const w2={...obj,id:uid("w"),x1:mx,y1:my,startRef:"center"};
+      obj.x2=mx; obj.y2=my; obj.endRef="center"; data.walls.push(w2);
+      for(const c of [...data.constraints]) {
+        if(c.a===obj.id && c.i===2) c.a=w2.id;
+        if(c.b===obj.id && c.j===2) c.b=w2.id;
+        if(c.a===obj.id && ["horizontal","vertical"].includes(c.kind)) addRule({...c,a:w2.id});
+      }
+      addRule({kind:"coincident",a:obj.id,i:2,b:w2.id,j:1});
       pushHistory(); render(); renderInspector();
     });
     document.getElementById("btn-dup").addEventListener("click", duplicateSelected);
@@ -2416,7 +3160,7 @@ function renderInspector() {
           </select>
         </div>
         <div class="grid-2">
-          <div class="field"><label>Length (ft)</label><input id="st-w" type="number" step="0.5" class="input mono" value="${obj.w.toFixed(1)}" /></div>
+          <div class="field"><label>Span (ft)</label><input id="st-w" type="number" step="0.5" class="input mono" value="${obj.w.toFixed(1)}" /></div>
           <div class="field"><label>Width (ft)</label><input id="st-h" type="number" step="0.5" class="input mono" value="${obj.h.toFixed(1)}" /></div>
         </div>
         <div class="grid-2">
@@ -2536,10 +3280,12 @@ function renderInspector() {
   }
 
   else if (type === "dim") {
-    const calc = formatDimValue(dist(obj.x1, obj.y1, obj.x2, obj.y2), ui.unitMode);
+    const dm=drawingDimensions().find(d=>d.id===obj.id);
+    const calc = formatDimValue(wallLength(dm), ui.unitMode);
     panel.innerHTML = `
       <div class="section">
         <div class="section-hdr"><span style="color:#60a5fa;">Selected Dimension</span><span class="mono">${calc}</span></div>
+        ${obj.wallId?'<p class="wall-note">Linked to wall span. Edit its references on the wall.</p>':""}
         <label class="layer-row" style="margin-bottom:8px;"><span class="layer-left"><input id="dm-auto" type="checkbox" ${obj.auto ? "checked" : ""} /> Auto-Calculate</span></label>
         <div class="field" style="${obj.auto ? "opacity:0.45; pointer-events:none;" : ""}">
           <label>Custom Text</label><input id="dm-txt" class="input mono" value="${esc(obj.customText || calc)}" />
@@ -2585,6 +3331,10 @@ function deleteSelected() {
   if (!ui.selected || ui.selected.type === "scope") return;
   const map = { wall: "walls", door: "doors", window: "windows", stair: "stairs", mep: "mep", dim: "dims", label: "labels" };
   const key = map[ui.selected.type];
+  if(ui.selected.type==="wall") {
+    data.constraints=data.constraints.filter(c=>c.a!==ui.selected.id && c.b!==ui.selected.id);
+    data.dims=data.dims.filter(d=>d.wallId!==ui.selected.id);
+  }
   data[key] = data[key].filter(o => o.id !== ui.selected.id);
   ui.selected = null;
   pushHistory(); render(); renderInspector();
@@ -2596,6 +3346,7 @@ function duplicateSelected() {
   if (!obj || ui.selected.type === "scope") return;
   const map = { wall: "walls", door: "doors", window: "windows", stair: "stairs", mep: "mep", dim: "dims", label: "labels" };
   const copy = JSON.parse(JSON.stringify(obj));
+  if (copy.wallId) delete copy.wallId;
   copy.id = uid(ui.selected.type.slice(0, 3));
   if ("x1" in copy) { copy.x1 = round2(copy.x1 + 1); copy.y1 = round2(copy.y1 + 1); copy.x2 = round2(copy.x2 + 1); copy.y2 = round2(copy.y2 + 1); }
   else { copy.x = round2(copy.x + 1); copy.y = round2(copy.y + 1); }
@@ -2679,6 +3430,7 @@ svg.addEventListener("pointerdown", (e) => {
     return;
   }
 
+  if (document.activeElement.matches("input,select,button")) document.activeElement.blur();
   const rawW = screenToWorld(e.clientX, e.clientY);
 
   if (ui.tool === "select" || ui.tool === "scope") {
@@ -2690,6 +3442,13 @@ svg.addEventListener("pointerdown", (e) => {
     }
     const selEl = e.target.closest(".cad-selectable");
     if (selEl) {
+      if(e.shiftKey && ui.selected?.type==="wall" && selEl.dataset.type==="wall" && selEl.dataset.id!==ui.selected.id) {
+        const other=document.getElementById("other-wall");
+        other.value=data.walls.findIndex(w=>w.id===selEl.dataset.id);
+        other.onchange();
+        document.getElementById("relation").scrollIntoView({block:"nearest"});
+        return;
+      }
       ui.selected = { type: selEl.getAttribute("data-type"), id: selEl.getAttribute("data-id") };
       ui.drag = { mode: "move", startW: rawW, orig: JSON.parse(JSON.stringify(getSelectedObject())) };
       svg.setPointerCapture(e.pointerId);
@@ -2702,22 +3461,12 @@ svg.addEventListener("pointerdown", (e) => {
   }
 
   else if (ui.tool === "wall") {
-    const pt = snapPoint(rawW.x, rawW.y);
+    const pt = wallSnap(rawW.x, rawW.y);
     if (!ui.drawWallStart) {
       ui.drawWallStart = pt; ui.kbdBuffer = ""; updateKbdHud();
     } else {
-      const endPt = applyOrtho(ui.drawWallStart.x, ui.drawWallStart.y, pt.x, pt.y, ui.ortho || e.shiftKey);
-      if (dist(ui.drawWallStart.x, ui.drawWallStart.y, endPt.x, endPt.y) > 0.1) {
-        data.walls.push({
-          id: uid("w"),
-          x1: ui.drawWallStart.x, y1: ui.drawWallStart.y, x2: endPt.x, y2: endPt.y,
-          thickness: 4.5, style: "hatch", wallType: ui.activeWallType,
-          callout: ui.activeWallType === "half_glass" ? "HALF WALL / UPPER GLASS" : (ui.activeWallType === "half" ? '42" HALF WALL' : "")
-        });
-        ui.drawWallStart = { x: endPt.x, y: endPt.y };
-        ui.kbdBuffer = ""; updateKbdHud();
-        pushHistory(); render();
-      }
+      const endPt=ui.snapIndicator?pt:applyOrtho(ui.drawWallStart.x,ui.drawWallStart.y,pt.x,pt.y,ui.ortho||e.shiftKey);
+      finishWall(endPt);
     }
     renderPreview();
   }
@@ -2778,7 +3527,13 @@ svg.addEventListener("pointerdown", (e) => {
       const ds = ui.drawDimState;
       const dx = ds.x2 - ds.x1, dy = ds.y2 - ds.y1, len = Math.hypot(dx, dy) || 1;
       const off = round2((rawW.x - ds.x1) * (-dy / len) + (rawW.y - ds.y1) * (dx / len));
+      const linked=data.walls.find(w=>[1,2].some(i=>separation(endpoint(w,i),endpoint(ds,1))<1e-6 &&
+        separation(endpoint(w,3-i),endpoint(ds,2))<1e-6));
       const dm = { id: uid("dim"), x1: ds.x1, y1: ds.y1, x2: ds.x2, y2: ds.y2, offset: off || -2.2, auto: true, customText: "" };
+      if(linked) {
+        dm.wallId=linked.id;
+        if(separation(endpoint(linked,2),endpoint(ds,1))<1e-6) dm.offset*=-1;
+      }
       data.dims.push(dm);
       ui.drawDimState = null;
       ui.selected = { type: "dim", id: dm.id };
@@ -2812,15 +3567,13 @@ svg.addEventListener("pointermove", (e) => {
     if (!obj) return;
 
     if (ui.drag.mode === "handle") {
-      const pt = snapPoint(rawW.x, rawW.y, ui.selected.type === "wall" ? obj.id : null);
-      if (ui.selected.type === "wall") {
-        if (ui.drag.handle === "p1") {
-          const p = applyOrtho(obj.x2, obj.y2, pt.x, pt.y, e.shiftKey);
-          obj.x1 = p.x; obj.y1 = p.y;
-        } else {
-          const p = applyOrtho(obj.x1, obj.y1, pt.x, pt.y, e.shiftKey);
-          obj.x2 = p.x; obj.y2 = p.y;
-        }
+      const pt=ui.selected.type==="wall"?wallSnap(rawW.x,rawW.y,obj.id):snapPoint(rawW.x,rawW.y);
+      if (ui.selected.type==="wall") {
+        const i=ui.drag.handle==="p1"?1:2, other=endpoint(obj,3-i);
+        const p=ui.snapIndicator?pt:applyOrtho(other.x,other.y,pt.x,pt.y,e.shiftKey);
+        const pin={...obj,["x"+i]:p.x,["y"+i]:p.y};
+        ui.drag.rejected=!solveWalls([pin]) && !solveWalls([{...pin,pin:i}]);
+        ui.drag.join=ui.snapIndicator && !ui.drag.rejected ? i : null;
       } else if (ui.selected.type === "dim") {
         if (ui.drag.handle === "p1") { obj.x1 = pt.x; obj.y1 = pt.y; }
         else { obj.x2 = pt.x; obj.y2 = pt.y; }
@@ -2856,8 +3609,7 @@ svg.addEventListener("pointermove", (e) => {
       if (ui.selected.type === "wall") {
         const inc = (ui.snapGrid && ui.gridInc > 0) ? ui.gridInc : 0.01;
         const sdx = Math.round(dx / inc) * inc, sdy = Math.round(dy / inc) * inc;
-        obj.x1 = round2(o.x1 + sdx); obj.y1 = round2(o.y1 + sdy);
-        obj.x2 = round2(o.x2 + sdx); obj.y2 = round2(o.y2 + sdy);
+        ui.drag.rejected=!solveWalls([{id:o.id,x1:o.x1+sdx,y1:o.y1+sdy,x2:o.x2+sdx,y2:o.y2+sdy}]);
       } else if (ui.selected.type === "door" || ui.selected.type === "window") {
         const hit = findNearestWallPoint(rawW.x, rawW.y, 1.5);
         if (hit) { obj.x = hit.x; obj.y = hit.y; obj.angle = hit.angle; }
@@ -2868,8 +3620,9 @@ svg.addEventListener("pointermove", (e) => {
         if (hit) { obj.x = hit.x; obj.y = hit.y; obj.angle = hit.orientAngle; }
         else { const sp = snapPoint(o.x + dx, o.y + dy); obj.x = sp.x; obj.y = sp.y; }
       } else if (ui.selected.type === "dim") {
-        const ddx = o.x2 - o.x1, ddy = o.y2 - o.y1, len = Math.hypot(ddx, ddy) || 1;
-        obj.offset = round2((rawW.x - o.x1) * (-ddy / len) + (rawW.y - o.y1) * (ddx / len));
+        const measure=drawingDimensions().find(d=>d.id===obj.id);
+        const ddx = measure.x2 - measure.x1, ddy = measure.y2 - measure.y1, len = Math.hypot(ddx, ddy) || 1;
+        obj.offset = round2((rawW.x - measure.x1) * (-ddy / len) + (rawW.y - measure.y1) * (ddx / len));
       } else {
         obj.x = round2(o.x + dx); obj.y = round2(o.y + dy);
       }
@@ -2878,8 +3631,8 @@ svg.addEventListener("pointermove", (e) => {
     }
   }
 
-  let pt = snapPoint(rawW.x, rawW.y);
-  if (ui.tool === "wall" && ui.drawWallStart) {
+  let pt = ui.tool==="wall"?wallSnap(rawW.x,rawW.y):snapPoint(rawW.x, rawW.y);
+  if (ui.tool === "wall" && ui.drawWallStart && !ui.snapIndicator) {
     pt = applyOrtho(ui.drawWallStart.x, ui.drawWallStart.y, pt.x, pt.y, ui.ortho || e.shiftKey);
   }
   ui.mouseWorld = pt;
@@ -2890,9 +3643,11 @@ svg.addEventListener("pointermove", (e) => {
 svg.addEventListener("pointerup", () => {
   if (!ui.drag) return;
   const m = ui.drag.mode;
+  if(ui.drag.join && ui.selected?.type==="wall") joinEndpoint(getSelectedObject(),ui.drag.join);
+  if(ui.drag.rejected) showToast("Movement blocked by constraints");
   ui.drag = null;
   svg.classList.remove("cursor-panning");
-  if (m === "handle" || m === "move") { pushHistory(); renderInspector(); }
+  if (m === "handle" || m === "move") { pushHistory(); render(); renderInspector(); }
 });
 
 svg.addEventListener("contextmenu", e => e.preventDefault());
@@ -2910,7 +3665,7 @@ svg.addEventListener("wheel", (e) => {
 }, { passive: false });
 
 window.addEventListener("keydown", (e) => {
-  if (fileDialog.open || fileRequest) return;
+  if (fileDialog.open || fileRequest || ui.drag) return;
   const tag = document.activeElement.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
@@ -2918,19 +3673,10 @@ window.addEventListener("keydown", (e) => {
     if (/^[0-9.]$/.test(e.key)) { ui.kbdBuffer += e.key; updateKbdHud(); return; }
     if (e.key === "Backspace" && ui.kbdBuffer.length > 0) { ui.kbdBuffer = ui.kbdBuffer.slice(0, -1); updateKbdHud(); return; }
     if (e.key === "Enter" && ui.kbdBuffer.length > 0) {
-      const exactLen = parseFloat(ui.kbdBuffer);
-      if (exactLen > 0.05) {
-        const s = ui.drawWallStart;
-        const ang = Math.atan2(ui.mouseWorld.y - s.y, ui.mouseWorld.x - s.x);
-        const ex = round2(s.x + Math.cos(ang) * exactLen), ey = round2(s.y + Math.sin(ang) * exactLen);
-        data.walls.push({
-          id: uid("w"), x1: s.x, y1: s.y, x2: ex, y2: ey,
-          thickness: 4.5, style: "hatch", wallType: ui.activeWallType,
-          callout: ui.activeWallType === "half_glass" ? "HALF WALL / UPPER GLASS" : (ui.activeWallType === "half" ? '42" HALF WALL' : "")
-        });
-        ui.drawWallStart = { x: ex, y: ey };
-        ui.kbdBuffer = ""; updateKbdHud();
-        pushHistory(); render(); renderPreview();
+      e.preventDefault();
+      const exactLen = Number(ui.kbdBuffer);
+      if (Number.isFinite(exactLen) && exactLen > 0.05) {
+        finishWall(ui.mouseWorld,exactLen);
       }
       return;
     }
@@ -3048,7 +3794,7 @@ function generateDXF() {
     dxfCircle("MEP", s.x, s.y, 0.4);
     dxfText("MEP", s.x + 0.5, s.y, 0.45, MEP_CATALOG[s.type]?.name || s.type);
   }
-  for (const dm of data.dims) {
+  for (const dm of drawingDimensions()) {
     dxfLine("DIMS", dm.x1, dm.y1, dm.x2, dm.y2);
     const mx = (dm.x1 + dm.x2) / 2, my = (dm.y1 + dm.y2) / 2;
     dxfText("DIMS", mx, my, 0.5, formatDimValue(dist(dm.x1, dm.y1, dm.x2, dm.y2), ui.unitMode));
@@ -3131,7 +3877,7 @@ document.getElementById("sel-grid-inc").addEventListener("change", e => { ui.gri
 
 function exportBaseName() {
   const clean = value => String(value).replace(/[^\p{L}\p{N}.-]+/gu, "_").replace(/^[_.]+|[_.]+$/g, "");
-  return [clean(data.meta.title) || "Floor_Plan", clean(data.meta.sheetNo)].filter(Boolean).join("_");
+  return [clean(data.meta.title) || "Floor_Plan", clean(data.meta.sheetNo), building.floors.length > 1 && clean(building.floors[building.activeFloor].name)].filter(Boolean).join("_");
 }
 
 // Print / Save PDF
@@ -3198,8 +3944,10 @@ document.getElementById("btn-export-png").addEventListener("click", () => {
 // Local files and Google Drive use the same project format.
 function projectFile() {
   const stamp = new Date().toISOString().slice(0, 10);
-  const name = `${exportBaseName()}_${stamp}.json`;
-  return new File([JSON.stringify(data, null, 2)], name, { type: "application/json" });
+  const firstTitle = String(building.floors[0].plan.meta.title).trim().replace(/[^\p{L}\p{N}.-]+/gu, "_");
+  const name = `${building.floors.length > 1 ? (firstTitle || "Building") : exportBaseName()}_${stamp}.json`;
+  const project = building.floors.length === 1 && building.floors[0].name === "Floor 1" ? data : building;
+  return new File([JSON.stringify(project, null, 2)], name, { type: "application/json" });
 }
 
 function downloadProject(file) {
@@ -3212,31 +3960,32 @@ function downloadProject(file) {
   showToast(`Download requested: ${file.name}`);
 }
 
-function importProject(text) {
-  let plan;
+function importProject(text, append = false) {
+  let next;
   try {
-    const raw = JSON.parse(text);
-    const collections = ["walls", "doors", "windows", "stairs", "dims", "labels", "mep", "symbols", "fixtures"];
-    if (!raw || typeof raw !== "object" || Array.isArray(raw) || !collections.some(key => Array.isArray(raw[key])) ||
-        collections.some(key => key in raw && !Array.isArray(raw[key]))) throw new Error();
-    plan = normalizeState(raw);
-    if (typeof plan.meta.notes !== "string" || plan.labels.some(l => typeof l.text !== "string")) throw new Error();
+    next = readBuilding(JSON.parse(text));
   } catch {
     throw new Error("Choose a valid Floor Plan CAD JSON file.");
   }
-  openPlan(plan);
-  showToast(`Imported ${data.walls.length} walls, ${data.doors.length} doors, ${data.mep.length} MEP`);
-}
-
-function openPlan(plan) {
-  // Capture edits made directly in the inspector before switching plans.
   pushHistory();
-  data = plan;
+  if (append) {
+    const index = building.floors.length + next.activeFloor;
+    for (const floor of next.floors) {
+      const base = floor.name;
+      let n = 2;
+      while (building.floors.some((f) => f.name === floor.name)) floor.name = base + " (" + n++ + ")";
+      building.floors.push(floor);
+    }
+    building.activeFloor = index;
+    next = building;
+  }
+  activateBuilding(next);
   pushHistory();
-  refreshPlanView();
+  showToast(`Opened ${building.floors.length} floor(s) · ${data.walls.length} walls on this floor`);
 }
 
 function refreshPlanView() {
+  displayFloors();
   ui.selected = null;
   ui.drag = null;
   ui.snapIndicator = null;
@@ -3260,6 +4009,8 @@ let fileRequest;
 
 function chooseStorage(save) {
   savingFile = save;
+  fileElement("append-choice").hidden = save;
+  if(!fileDialog.open) fileElement("append-floors").checked = false;
   fileElement("file-heading").textContent = save ? "Save JSON to…" : "Load JSON from…";
   fileElement("storage-options").hidden = false;
   fileElement("drive-options").hidden = true;
@@ -3282,6 +4033,7 @@ fileDialog.oncancel = cancelFileAction;
 
 async function runFileAction(action) {
   const request = new AbortController();
+  const append=fileElement("append-floors").checked;
   fileRequest = request;
   const buttons = fileDialog.querySelectorAll("button:not(#file-cancel)");
   buttons.forEach(button => button.disabled = true);
@@ -3290,7 +4042,7 @@ async function runFileAction(action) {
     const result = await action(request.signal);
     if (request.signal.aborted) return;
     if (savingFile) showToast(result);
-    else importProject(result);
+    else importProject(result,append);
     fileDialog.close();
   } catch (error) {
     if (!request.signal.aborted) {
@@ -3448,9 +4200,10 @@ googleButton.onclick = () => runFileAction(async signal => {
 });
 
 function closePlan() {
-  if (!confirm("Close this plan and start a blank one?\n\nThis clears the browser autosave and undo history. Saved JSON files will stay on disk. To keep your latest changes, choose Cancel and use Save JSON first.")) return;
-  data = createInitialState();
-  history = [JSON.stringify(data)];
+  if (!confirm("Close all floors and start a blank plan?\n\nThis clears the browser autosave and undo history. Saved JSON files will stay on disk. To keep your latest changes, choose Cancel and use Save JSON first.")) return;
+  building = newBuilding();
+  data = building.floors[0].plan;
+  history = [JSON.stringify(building)];
   historyIdx = 0;
   updateUndoButtons();
   refreshPlanView();
@@ -3476,6 +4229,7 @@ if (location.protocol === "file:") {
 }
 
 // Boot
+displayFloors();
 buildMepPalette();
 buildLayerManager();
 updateUndoButtons();
